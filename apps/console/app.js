@@ -1030,6 +1030,13 @@ function settingsView() {
   const emailPollState = emailAccount.pollState || {};
   const chat = state.chatStatus || {};
   const canManageSocial = roleAllows(identity.role || "read_only", "social_setup");
+  const canManageEmail = roleAllows(identity.role || "read_only", "workflow");
+  const emailPollDisabled = state.socialBusy || !email.enabled || !emailAccount.workerStarted;
+  const emailPollActions = canManageEmail ? `
+<div class="button-row">
+<button class="button secondary" data-action="poll-email" ${emailPollDisabled ? "disabled" : ""}>Poll info inbox now</button>
+</div>
+<p class="muted">Info@ only; respects business hours, lease and UID cursor.</p>` : "";
   return shell(`
     ${pageHeader(
       "Settings",
@@ -1053,7 +1060,8 @@ ${staticMarkup("settings-email",
           !emailLoaded ? "Unknown" : emailAccount.workerRunning ? "Polling" : emailAccount.workerStarted ? "Scheduled" : "Off",
           escapeHtml(!emailLoaded ? "Unknown" : emailPollState.lastSuccessAt ? formatDateTime(emailPollState.lastSuccessAt) : "None"),
           !chatLoaded ? "Unknown" : chat.enabled ? `Enabled · ${escapeHtml(chat.transport || "unknown")}` : "Disabled",
-          !chatLoaded ? "Unknown" : chat.aiWorkflowEnabled ? "Enabled" : "Disabled")}
+          !chatLoaded ? "Unknown" : chat.aiWorkflowEnabled ? "Enabled" : "Disabled",
+          emailPollActions)}
 <section class="panel settings-card social-settings-card"><h3>Social channel setup</h3>
 <div class="social-status-strip">
 ${labelledSignal(!socialLoaded ? "neutral" : social.monitorOnly ? "amber" : "green",
@@ -1670,6 +1678,7 @@ function bindEvents() {
   root.querySelector('[data-action="load-social-status"]')?.addEventListener("click", loadSocialStatus);
   root.querySelector('[data-action="reconcile-social"]')?.addEventListener("click", reconcileSocial);
   root.querySelector('[data-action="poll-social"]')?.addEventListener("click", pollSocial);
+  root.querySelector('[data-action="poll-email"]')?.addEventListener("click", pollEmail);
   root.querySelectorAll("[data-social-action]").forEach((button) => button.addEventListener("click", () => runSocialAction(button)));
   root.querySelectorAll("[data-social-approval]").forEach((button) => button.addEventListener("click", () => requestSocialModeration(button)));
   root.querySelectorAll("[data-social-approved-id]").forEach((button) => button.addEventListener("click", () => executeApprovedSocialModeration(button)));
@@ -2325,6 +2334,17 @@ async function pollSocial() {
     await loadBootstrap();
     toast(`Social poll completed${result?.processedJobs !== undefined ? `: ${result.processedJobs} jobs` : ""}.`);
   } catch (error) { toast(error.message || "Social poll could not be completed.", "error"); }
+  finally { state.socialBusy = false; render(); }
+}
+
+async function pollEmail() {
+  if (state.socialBusy) return;
+  state.socialBusy = true; render();
+  try {
+    const result = await client.drainEmailPoll(25);
+    await loadBootstrap();
+    toast(result?.skipped ? "Email poll skipped; check the worker window or lease." : `Info inbox poll completed: ${Number(result?.processed || 0)} messages.`);
+  } catch (error) { toast(error.message || "Info inbox poll could not be completed.", "error"); }
   finally { state.socialBusy = false; render(); }
 }
 

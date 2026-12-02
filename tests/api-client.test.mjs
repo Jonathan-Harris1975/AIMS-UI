@@ -106,6 +106,7 @@ test("client exposes channel health, social setup and action endpoints", async (
   await client.providerHealth();
   await client.chatStatus();
   await client.emailStatus();
+  await client.drainEmailPoll(25);
   await client.reconcileSocialWebhooks();
   await client.drainSocialPoll(10);
   await client.socialAction("cnv-1", "reply", { message: "hello" });
@@ -114,10 +115,12 @@ test("client exposes channel health, social setup and action endpoints", async (
   assert.match(calls[1][0], /\/providers\/health$/);
   assert.match(calls[2][0], /\/chat\/status$/);
   assert.match(calls[3][0], /\/email\/status$/);
-  assert.match(calls[4][0], /\/social\/webhooks\/reconcile-all$/);
-  assert.deepEqual(calls[5][2], { limit: 10 });
-  assert.match(calls[6][0], /\/social\/conversations\/cnv-1\/actions\/reply$/);
-  assert.match(calls[7][0], /\/social\/conversations\/cnv-1\/approvals\/delete$/);
+  assert.match(calls[4][0], /\/email\/poll\/drain$/);
+  assert.deepEqual(calls[4][2], { accountKey: "info", limit: 25, manual: true });
+  assert.match(calls[5][0], /\/social\/webhooks\/reconcile-all$/);
+  assert.deepEqual(calls[6][2], { limit: 10 });
+  assert.match(calls[7][0], /\/social\/conversations\/cnv-1\/actions\/reply$/);
+  assert.match(calls[8][0], /\/social\/conversations\/cnv-1\/approvals\/delete$/);
 });
 
 test("client exposes outreach status and controlled-test mutation endpoints", async () => {
