@@ -2339,7 +2339,9 @@ async function pollSocial() {
 }
 
 async function pollEmail() {
-  if (state.emailBusy || root.querySelector('[data-action="poll-email"]')?.disabled) return;
+  const email = state.emailStatus || {};
+  const emailAccount = Object.values(email.accounts || {})[0] || {};
+  if (state.emailBusy || !email.enabled || !emailAccount.workerStarted) return;
   state.emailBusy = true; render();
   try {
     const result = await client.drainEmailPoll(25);
