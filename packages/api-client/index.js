@@ -159,6 +159,7 @@ export class AimsCommsClient {
   providerHealth() { return this.request("/providers/health", { cache: "no-store" }); }
   chatStatus() { return this.request("/chat/status"); }
   emailStatus() { return this.request("/email/status"); }
+  drainEmailPoll(limit = 25) { return this.request("/email/poll/drain", { method: "POST", body: { accountKey: "info", limit, manual: true }, idempotent: true }); }
   manualMailAccounts() { return this.request("/manual-mail/accounts"); }
   manualMailFolders(accountKey) { return this.request(`/manual-mail/${encodeURIComponent(accountKey)}/folders`); }
   manualMailMessages(accountKey, limit = 30, folder = "INBOX") { return this.request(`/manual-mail/${encodeURIComponent(accountKey)}/messages`, { query: { limit, folder } }); }
