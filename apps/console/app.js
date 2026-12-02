@@ -140,6 +140,7 @@ const state = {
   chatStatus: null,
   emailStatus: null,
   socialBusy: false,
+  emailBusy: false,
   manualMail: { accounts: [], accountKey: "admin", folders: [], folder: "INBOX", messages: [], selectedUid: null, loading: false },
   outreach: null,
   outreachLoading: false,
@@ -1031,7 +1032,7 @@ function settingsView() {
   const chat = state.chatStatus || {};
   const canManageSocial = roleAllows(identity.role || "read_only", "social_setup");
   const canManageEmail = roleAllows(identity.role || "read_only", "workflow");
-  const emailPollDisabled = state.socialBusy || !email.enabled || !emailAccount.workerStarted;
+  const emailPollDisabled = state.emailBusy || !email.enabled || !emailAccount.workerStarted;
   const emailPollActions = canManageEmail ? `
 <div class="button-row">
 <button class="button secondary" data-action="poll-email" ${emailPollDisabled ? "disabled" : ""}>Poll info inbox now</button>
@@ -2338,14 +2339,14 @@ async function pollSocial() {
 }
 
 async function pollEmail() {
-  if (state.socialBusy) return;
-  state.socialBusy = true; render();
+  if (state.emailBusy || root.querySelector('[data-action="poll-email"]')?.disabled) return;
+  state.emailBusy = true; render();
   try {
     const result = await client.drainEmailPoll(25);
     await loadBootstrap();
     toast(result?.skipped ? "Email poll skipped; check the worker window or lease." : `Info inbox poll completed: ${Number(result?.processed || 0)} messages.`);
   } catch (error) { toast(error.message || "Info inbox poll could not be completed.", "error"); }
-  finally { state.socialBusy = false; render(); }
+  finally { state.emailBusy = false; render(); }
 }
 
 async function runSocialAction(button) {
