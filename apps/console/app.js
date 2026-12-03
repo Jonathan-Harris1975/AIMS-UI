@@ -316,7 +316,7 @@ function statusPill(status, label) {
   const value = status || "unknown";
   const tone = statusSignal(value);
   const signal = labelledSignal(tone, label || `Status: ${titleCase(value)}`, "state");
-  return ["amber", "red", "neutral"].includes(tone)
+  return ["amber", "red"].includes(tone)
     ? `${signal}<span class="indicator-caption" aria-hidden="true">${escapeHtml(titleCase(value))}</span>`
     : signal;
 }
@@ -1807,7 +1807,7 @@ function toggleNotifications(sourceButton = null) {
 
 function navigate(view) {
   const returning = state.view === "workspace" && queueReturn?.view === view ? queueReturn : null;
-  if (state.view === "workspace" && view !== "workspace") queueReturn = null;
+  if (state.view === "workspace" && view !== "workspace" && (!queueReturn || queueReturn.view !== view)) queueReturn = null;
   if (returning) state.filters = returning.filters;
   if (state.view === "workspace" && view !== "workspace") { ++conversationRequest; state.loading = false; }
   if (state.view === "contacts" && view !== "contacts") { ++contactRequest; state.contactBusy = false; }
@@ -1837,8 +1837,8 @@ let conversationRequest = 0;
 let contactRequest = 0;
 let mailRequest = 0;
 async function openConversation(conversationId) {
-  if (inboxRouteViews.has(state.view)) {
-    queueReturn = { view: state.view, filters: { ...state.filters }, scroll: window.scrollY, id: conversationId };
+  if (inboxRouteViews.has(state.view) || (state.view === "workspace" && typeof queueReturn !== "undefined" && queueReturn)) {
+    queueReturn = { view: queueReturn?.view || state.view, filters: { ...state.filters }, scroll: window.scrollY, id: conversationId };
   }
   const request = ++conversationRequest;
   const current = () => request === conversationRequest && state.view === "workspace" && state.selectedConversationId === conversationId;
