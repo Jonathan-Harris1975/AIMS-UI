@@ -685,7 +685,9 @@ input, textarea, select, button { max-width: 100%; }
 .panel, .summary-grid, .queue-card, .notification-panel { border-radius: 6px; }
 .panel-header { min-height: 52px; gap: 10px; }
 .filter-count { font-variant-numeric: tabular-nums; color: inherit !important; opacity: .85; }
-.queue-card-lamps { display: grid; justify-items: end; gap: 5px; }
+.queue-card-lamps { display: grid; grid-template-columns: auto auto; align-items: center; justify-items: end; gap: 5px; color: var(--aims-text-soft); font-size: var(--aims-type-xs); }
+.indicator-caption { display: block; color: var(--aims-text-soft); font-size: var(--aims-type-xs); }
+.queue-card-lamps .indicator-caption { grid-column: 1 / -1; }
 .comms-indicator-key { width: 100%; font-size: var(--aims-type-xs); color: var(--aims-text-soft); }
 .comms-indicator-key summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .comms-indicator-key summary:focus-visible { outline: 2px solid var(--aims-accent-strong); outline-offset: 2px; }
