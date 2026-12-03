@@ -627,7 +627,7 @@ function queueTable(rows = queueRows(), limit = 50, compact = false) {
                 <strong>${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}</strong>
                 <span>${escapeHtml(row.subject || row.summary_text || "Conversation")}</span>
               </span>
-              <span class="queue-card-lamps"><span aria-hidden="true">Priority</span>${priorityPill(row.priority_label)}<span aria-hidden="true">Status</span>${statusPill(row.operational_status)}</span>
+            <span class="queue-card-lamps"><span aria-hidden="true">Priority</span>${priorityPill(row.priority_label)}<span aria-hidden="true">Status</span>${statusPill(row.operational_status)}</span>
             </span>
             <span class="queue-card-tags">
               <span class="channel-label channel-label-${escapeHtml(row.channel)}">
