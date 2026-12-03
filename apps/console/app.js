@@ -179,7 +179,10 @@ const inboxSubItems = [
 const inboxRouteViews = new Set(inboxSubItems.map(([key]) => key));
 const routableViews = new Set([...navItems.map(([key]) => key), ...inboxRouteViews]);
 
+let queueReturn = null;
+
 function workspaceInboxView() {
+  if (queueReturn) return queueReturn.view;
   const workspace = state.workspace?.workspace || state.workspace || {};
   const conversation = workspace?.conversation || {};
   const socialThread = conversation?.socialThread || null;
@@ -311,7 +314,11 @@ function labelledSignal(tone, label, kind) {
 
 function statusPill(status, label) {
   const value = status || "unknown";
-  return labelledSignal(statusSignal(value), label || `Status: ${titleCase(value)}`, "state");
+  const tone = statusSignal(value);
+  const signal = labelledSignal(tone, label || `Status: ${titleCase(value)}`, "state");
+  return ["amber", "red", "neutral"].includes(tone)
+    ? `${signal}<span class="indicator-caption" aria-hidden="true">${escapeHtml(titleCase(value))}</span>`
+    : signal;
 }
 
 function priorityPill(priority) {
@@ -620,7 +627,7 @@ function queueTable(rows = queueRows(), limit = 50, compact = false) {
                 <strong>${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}</strong>
                 <span>${escapeHtml(row.subject || row.summary_text || "Conversation")}</span>
               </span>
-              <span class="queue-card-lamps">${priorityPill(row.priority_label)}${statusPill(row.operational_status)}</span>
+              <span class="queue-card-lamps"><span aria-hidden="true">Priority</span>${priorityPill(row.priority_label)}<span aria-hidden="true">Status</span>${statusPill(row.operational_status)}</span>
             </span>
             <span class="queue-card-tags">
               <span class="channel-label channel-label-${escapeHtml(row.channel)}">
@@ -1445,21 +1452,7 @@ function outreachView() {
         bookStatus?.mode ? String(bookStatus.mode).replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()) : "Unavailable",
         bookStatus ? bookStatus.dispatchEnabled === true
     ? "Dispatch enabled" : bookStatus.dispatchEnabled === false ? "No dispatch authorised" : "Dispatch status unavailable" : "Status unavailable")}
-      ${card("Candidate references", show(overview?.evidence?.candidateReferences), "Book Feature manuscript evidence")}
-      ${card("Qualified opportunities", show(overview?.opportunities?.qualified), "Durable AIMS records")}
     </div>
-    <section class="panel outreach-panel">
-      <header><div><h2>Guest Article safeguards</h2><p>Configuration and controlled-test delivery evidence.</p></div></header>
-      ${guest ? `<dl class="outreach-status-grid">
-        ${field("Initial sending", guest.sendEnabled ? "Enabled in configuration" : "Disabled")}
-        ${field("Automatic follow-up", guest.followUpEnabled ? "Enabled in configuration" : "Disabled")}
-        ${field("Maximum follow-ups", show(guest.maxFollowUps))}
-        ${field("Daily send cap", show(guest.maxSendsPerDay))}
-        ${field("Schedule", `${(guest.schedule?.days || []).join(", ")} · ${show(guest.schedule?.time)} ${show(guest.schedule?.timezone)}`)}
-        ${field("Article auto-send", guest.articleAutoSendEnabled ? "Enabled in configuration" : "Disabled")}
-      </dl>` : `<p role="status">Guest Article status unavailable: ${escapeHtml(state.outreach?.guest?.error || "refresh to retry")}</p>`}
-      ${outboxTable(guestOutbox, "Guest Article", "Recent Guest Article delivery evidence", false)}
-    </section>
     <section class="panel outreach-panel">
       <header><div><h2>Shared Outreach controls</h2><p>Mode, kill switch, allowlist and caps apply to both campaigns.</p></div></header>
       ${bookStatus ? `<p>Scheduler owner: ${escapeHtml(show(bookStatus.schedulerOwner))} · Pilot authorised: `
@@ -1478,6 +1471,21 @@ function outreachView() {
         <button class="button primary" data-action="book-feature-dispatch-once" ${bookStatus.dispatchEnabled ? "" : "disabled"}>Process one authorised outbox item</button>
       </div>`
     : `<p role="status">Book Feature status unavailable: ${escapeHtml(state.outreach?.bookStatus?.error || "refresh to retry")}</p>`}
+    </section>
+    <section class="panel outreach-panel">
+      <header><div><h2>Guest Article campaign</h2><p>Configuration and controlled-test delivery evidence.</p></div></header>
+      ${guest ? `<dl class="outreach-status-grid">
+        ${field("Initial sending", guest.sendEnabled ? "Enabled in configuration" : "Disabled")}
+        ${field("Automatic follow-up", guest.followUpEnabled ? "Enabled in configuration" : "Disabled")}
+        ${field("Maximum follow-ups", show(guest.maxFollowUps))}
+        ${field("Daily send cap", show(guest.maxSendsPerDay))}
+        ${field("Schedule", `${(guest.schedule?.days || []).join(", ")} · ${show(guest.schedule?.time)} ${show(guest.schedule?.timezone)}`)}
+        ${field("Article auto-send", guest.articleAutoSendEnabled ? "Enabled in configuration" : "Disabled")}
+      </dl>` : `<p role="status">Guest Article status unavailable: ${escapeHtml(state.outreach?.guest?.error || "refresh to retry")}</p>`}
+      ${outboxTable(guestOutbox, "Guest Article", "Recent Guest Article delivery evidence", false)}
+    </section>
+    <section class="panel outreach-panel">
+      <header><div><h2>Book Feature campaign</h2><p>Schedule and delivery evidence.</p></div></header>
       ${campaigns ? campaignTable : `<p role="status">Campaign history unavailable: ${escapeHtml(state.outreach?.bookOverview?.error || "refresh to retry")}</p>`}
       ${occurrences ? `<details class="outreach-occurrences">`
     + `<summary>Recent scheduled occurrences (${occurrences.length})</summary>${occurrenceList}</details>` : ""}
@@ -1486,6 +1494,8 @@ function outreachView() {
     </section>
     <section class="panel outreach-panel"><header><div><h2>Measurements</h2><p>Unavailable values are not presented as zero.</p></div></header>
       <dl class="outreach-status-grid">
+        ${field("Candidate references", show(overview?.evidence?.candidateReferences))}
+        ${field("Qualified opportunities", show(overview?.opportunities?.qualified))}
         ${field("Delivered", show(overview?.delivered))}
         ${field("Responses", show(overview?.responses))}
         ${field("Measured cost (USD)", show(overview?.actualCostUsd))}
@@ -1796,6 +1806,9 @@ function toggleNotifications(sourceButton = null) {
 }
 
 function navigate(view) {
+  const returning = state.view === "workspace" && queueReturn?.view === view ? queueReturn : null;
+  if (state.view === "workspace" && view !== "workspace") queueReturn = null;
+  if (returning) state.filters = returning.filters;
   if (state.view === "workspace" && view !== "workspace") { ++conversationRequest; state.loading = false; }
   if (state.view === "contacts" && view !== "contacts") { ++contactRequest; state.contactBusy = false; }
   if (state.view === "mail" && view !== "mail") { ++mailRequest; state.manualMail.loading = false; }
@@ -1809,13 +1822,24 @@ function navigate(view) {
   else if (view === "settings") { state.providerHealth = null; loadSocialStatus({ keepView: true }); }
   else render();
   history.replaceState(null, "", `${location.pathname}${location.search}#${view}`);
-  focusAfterRender("#aims-main-content");
+  if (returning) {
+    requestAnimationFrame(() => {
+      if (state.view !== view) return;
+      const row = Array.from(root.querySelectorAll("[data-conversation-id]"))
+        .find(element => element.dataset.conversationId === returning.id && element.getClientRects().length);
+      (row || root.querySelector("#aims-main-content"))?.focus({ preventScroll: true });
+      window.scrollTo({ top: returning.scroll, behavior: "instant" });
+    });
+  } else focusAfterRender("#aims-main-content");
 }
 
 let conversationRequest = 0;
 let contactRequest = 0;
 let mailRequest = 0;
 async function openConversation(conversationId) {
+  if (inboxRouteViews.has(state.view)) {
+    queueReturn = { view: state.view, filters: { ...state.filters }, scroll: window.scrollY, id: conversationId };
+  }
   const request = ++conversationRequest;
   const current = () => request === conversationRequest && state.view === "workspace" && state.selectedConversationId === conversationId;
   state.selectedConversationId = conversationId;
