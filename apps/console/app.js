@@ -1116,7 +1116,7 @@ function workspaceView() {
   const currentStatus = operations.operational_status || conversation.status || "open";
   const actor = state.bootstrap?.identity?.actor || "Jonathan";
   const assignedToMe = operations.owner_type === "person";
-  const isOutreach = conversation.channel === "email" && conversation.workflow?.startsWith("outreach_");
+  const isOutreach = conversation.channel === "email" && conversation.workflow?.startsWith("outreach_"); // TODO: replace with explicit conversation.type === "outreach" when backend supports it
   const turn = workspace.outreachReply?.messageId;
   const replyDisabled = (socialThread && socialMonitorOnly) || (isOutreach && !turn);
   const replyStatus = isOutreach && !turn ? staticMarkup("outreach-reply-unavailable") : socialThread && socialMonitorOnly
@@ -1501,8 +1501,6 @@ function render() {
   if (sameView && state.view === "mail" && root.querySelector("#manual-mail-dialog")?.open) return;
   const drafts = sameEntity ? [...root.querySelectorAll("#reply-form textarea, #reply-form select, #note-form textarea, #contact-edit-form input")]
     .map(control => ({ form: control.form?.id, name: control.name, value: control.value })) : [];
-  const pin = drafts.some(d => d.form === "reply-form" && d.value.trim())
-    && root.querySelector("#outreach-reply-turn")?.value;
   const active = sameEntity && root.contains(document.activeElement) ? document.activeElement : null;
   const focusId = active?.id;
   const focusForm = active?.form?.id;
@@ -1545,8 +1543,6 @@ function render() {
     const control = document.getElementById(draft.form)?.elements.namedItem(draft.name);
     if (control && "value" in control) control.value = draft.value;
   }
-  const pinControl = root.querySelector("#outreach-reply-turn");
-  if (pin && pinControl) pinControl.value = pin;
   const restoredFocus = focusId ? document.getElementById(focusId) : focusForm && focusName ? document.getElementById(focusForm)?.elements.namedItem(focusName) : null;
   if (restoredFocus && typeof restoredFocus.focus === "function") {
     restoredFocus.focus({ preventScroll: true });
@@ -2283,7 +2279,9 @@ async function submitReply(event) {
     if (conversation.channel === "chat") await client.sendChat(id, message);
     else if (conversation.channel === "email") {
       const outreachReplyMessageId = data.get("outreachReplyMessageId");
-      result = await client.sendEmail(id, { message, bodyText: message, ...(outreachReplyMessageId ? { outreachReplyMessageId } : {}) });
+      const emailPayload = { message, bodyText: message };
+      if (outreachReplyMessageId) emailPayload.outreachReplyMessageId = outreachReplyMessageId;
+      result = await client.sendEmail(id, emailPayload);
     }
     else if (isSocialChannel(conversation.channel)) {
       await client.socialAction(id, "reply", { message, ...(data.get("replyMode") === "private" ? { private: true } : {}) });

@@ -291,7 +291,7 @@ test('notification badges respect hidden state in standalone and embedded consol
   assert.match(styles, /\.notification-button span\[hidden\],\s*\.embedded-notification-button span\[hidden\]\s*\{\s*display:\s*none;\s*\}/)
   assert.equal((app.match(/<span \$\{unread \? "" : "hidden"\}>\$\{unread \|\| ""\}<\/span>/g) || []).length, 1)
   const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
-  assert.match(html, /<button class="icon-button notification-button"[^>]+>[\s\S]*?<span data-slot-7="">\{\{8\}\}<\/span>/)
+  assert.match(html, /<button class="icon-button notification-button"[^>]+>[\s\S]*?<span \{\{7\}\}>\{\{8\}\}<\/span>/)
   assert.match(app, /state.notificationOpen, icons.bell, unread \? "" : "hidden", unread \|\| ""/)
   assert.match(app, /badge\.hidden = !unread/)
 })
