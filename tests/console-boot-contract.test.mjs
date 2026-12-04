@@ -72,6 +72,6 @@ test("Outreach composer keeps a drafted reply pinned to its displayed inbound tu
   const html = await readFile(resolve(root, "apps/console/index.html"), "utf8");
   assert.match(app, /workspace\.outreachReply\?\.messageId/);
   assert.match(html, /type="hidden" id="outreach-reply-turn" name="outreachReplyMessageId"/);
-  assert.match(app, /drafts.*reply-form.*select/); // general draft restoration captures hidden input
+  assert.match(app, /drafts.*reply-form.*select/); // general draft restoration captures user-entered fields; hidden input recreated from state
   assert.match(app, /data\.get\("outreachReplyMessageId"\)/);
 });
