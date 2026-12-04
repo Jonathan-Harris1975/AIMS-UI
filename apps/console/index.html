@@ -299,6 +299,8 @@
   <template id="newsletter-note">
       <p>Signup request counters are cumulative for the backend state file, outside this reporting window.</p>
   </template>
+  <template id="outreach-reply-unavailable">No authorised Outreach reply.</template>
+  <template id="outreach-reply-pin"><input type="hidden" id="outreach-reply-turn" name="outreachReplyMessageId" value="{{0}}"></template>
   <template id="reply-composer">
           <form id="reply-form" class="reply-composer">
             <textarea name="message" rows="3" maxlength="20000" placeholder="Write an operator reply…"
@@ -436,5 +438,38 @@
     </form>
   </dialog>
   <script type="module" src="./app.js"></script>
+  <template id="console-topbar"><header class="topbar">
+<button class="icon-button mobile-only aims-menu-trigger" data-action="open-sidebar"
+            aria-label="Open AIMS navigation" aria-expanded="{{0}}" aria-controls="aims-sidebar">
+            {{1}}
+</button>
+<div class="mobile-title"><strong>{{2}}</strong><span>{{3}}</span></div>
+{{4}}
+<button class="icon-button notification-button" data-action="toggle-notifications" aria-label="Notifications" aria-expanded="{{5}}" aria-controls="notification-panel">
+            {{6}}<span {{7}}>{{8}}</span>
+</button>
+</header></template>
+  <template id="console-shell">
+<div class="layout {{0}} {{1}}" data-density="{{2}}">
+<a class="skip-link" href="#aims-main-content">Skip to main content</a>
+<button class="scrim" data-action="close-sidebar" aria-label="Close navigation" tabindex="-1"></button>
+<aside class="sidebar" id="aims-sidebar" aria-label="AIMS navigation" {{3}}>
+{{4}}
+<nav aria-label="Primary">
+          {{5}}
+</nav>
+{{6}}
+</aside>
+<main class="main" id="aims-main-content" tabindex="-1" {{7}}>
+        {{8}}
+<div class="content">
+          {{9}}
+          {{10}}
+</div>
+</main>
+      {{11}}
+      {{12}}
+</div>
+  </template>
 </body>
 </html>

@@ -44,8 +44,8 @@ test('CogniPal announces asynchronous state and loads its isolated production st
 test('console exposes named navigation, search and overlay semantics', async () => {
   const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
   const styles = await readFile(new URL('../apps/console/styles.css', import.meta.url), 'utf8')
-  assert.match(app, /href="#aims-main-content"/)
   const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
+  assert.match(html, /href="#aims-main-content"/)
   assert.match(html, /aria-label="Search conversations"/)
   assert.match(app, /staticMarkup\("shell-search"/)
   assert.match(html, /<template id="notification-panel-template">\s*<aside[^>]*id="notification-panel" role="dialog"/)
@@ -289,7 +289,10 @@ test('notification badges respect hidden state in standalone and embedded consol
   const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
   const styles = await readFile(new URL('../apps/console/styles.css', import.meta.url), 'utf8')
   assert.match(styles, /\.notification-button span\[hidden\],\s*\.embedded-notification-button span\[hidden\]\s*\{\s*display:\s*none;\s*\}/)
-  assert.equal((app.match(/<span \$\{unread \? "" : "hidden"\}>\$\{unread \|\| ""\}<\/span>/g) || []).length, 2)
+  assert.equal((app.match(/<span \$\{unread \? "" : "hidden"\}>\$\{unread \|\| ""\}<\/span>/g) || []).length, 1)
+  const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
+  assert.match(html, /<button class="icon-button notification-button"[^>]+>[\s\S]*?<span \{\{7\}\}>\{\{8\}\}<\/span>/)
+  assert.match(app, /state.notificationOpen, icons.bell, unread \? "" : "hidden", unread \|\| ""/)
   assert.match(app, /badge\.hidden = !unread/)
 })
 
