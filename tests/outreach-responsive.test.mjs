@@ -52,10 +52,12 @@ test("both campaign outboxes render truthful status, and missing evidence is not
   const start = app.indexOf("function outreachView()");
   const end = app.indexOf("\nfunction render()", start);
   assert.ok(start >= 0 && end > start);
+  const index = await readFile(new URL("../apps/console/index.html", import.meta.url), "utf8");
   const render = (overview) => runInNewContext(app.slice(start, end) + "\noutreachView()", {
     state: { outreach: { bookStatus: { data: { mode: "assessment", dispatchEnabled: false } },
       bookOverview: { data: overview } } }, shell: (html) => html, pageHeader: () => "",
     escapeHtml: (value) => String(value), formatDateTime: String, emptyState: (title) => title,
+    staticMarkup: (id, ...values) => index.split(`<template id="${id}">`)[1].split("</template>")[0].replace(/data-slot-(\d+)=""/g, (_, n) => values[Number(n)] ?? ""),
   });
   const html = render({ guestArticleControlled: { recent: [{ id: "guest-one", status: "unknown" }] },
     outbox: { recent: [{ id: "book-one", status: "accepted", attempt_count: 1, max_attempts: 3 }] } });
