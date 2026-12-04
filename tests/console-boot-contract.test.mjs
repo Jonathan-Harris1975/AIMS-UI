@@ -63,5 +63,15 @@ test("static editor templates preserve fields and permission placeholders", asyn
   assert.match(html, /name="displayName"[^>]*data-slot-6=""/);
   assert.match(html, /name="message"[^>]*data-slot-0=""/s);
   assert.match(app, /canEdit \? "" : "disabled"/);
-  assert.match(app, /socialThread && socialMonitorOnly \? "disabled" : ""/);
+  assert.match(app, /const replyDisabled = \(socialThread && socialMonitorOnly\) \|\| \(isOutreach && !turn\)/);
+  assert.match(app, /staticMarkup\("reply-composer", replyDisabled \? "disabled" : ""/);
+});
+
+test("Outreach composer keeps a drafted reply pinned to its displayed inbound turn", async () => {
+  const app = await readFile(resolve(root, "apps/console/app.js"), "utf8");
+  const html = await readFile(resolve(root, "apps/console/index.html"), "utf8");
+  assert.match(app, /workspace\.outreachReply\?\.messageId/);
+  assert.match(html, /type="hidden" id="outreach-reply-turn" name="outreachReplyMessageId"/);
+  assert.match(app, /pinControl\.value = pin/);
+  assert.match(app, /data\.get\("outreachReplyMessageId"\)/);
 });

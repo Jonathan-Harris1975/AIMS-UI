@@ -337,14 +337,13 @@ function emptyState(title, copy) {
 function shell(content) {
   const identity = state.bootstrap?.identity || { actor: "Unknown", role: "read_only" };
   const unread = state.notifications.filter((item) => item.status !== "read").length;
-  return `
-<div class="layout ${state.sidebarOpen ? "sidebar-open" : ""} ${config.embedded ? "embedded" : ""}" data-density="${displayDensity}">
-<a class="skip-link" href="#aims-main-content">Skip to main content</a>
-<button class="scrim" data-action="close-sidebar" aria-label="Close navigation" tabindex="-1"></button>
-<aside class="sidebar" id="aims-sidebar" aria-label="AIMS navigation" ${state.sidebarOpen ? 'role="dialog" aria-modal="true"' : ""}>
-${staticMarkup("shell-brand", icons.close)}
-<nav aria-label="Primary">
-          ${navItems.map(([key, label, icon]) => key === "inbox" ? `
+  return staticMarkup("console-shell",
+    state.sidebarOpen ? "sidebar-open" : "",
+    config.embedded ? "embedded" : "",
+    displayDensity,
+    state.sidebarOpen ? 'role="dialog" aria-modal="true"' : "",
+    staticMarkup("shell-brand", icons.close),
+    navItems.map(([key, label, icon]) => key === "inbox" ? `
 <div class="nav-group ${isInboxFamilyView() ? "open" : ""}">
 <button class="nav-item ${isInboxFamilyView() ? "active" : ""}" data-view="inbox"
                 aria-expanded="${isInboxFamilyView() ? "true" : "false"}"
@@ -364,9 +363,8 @@ ${staticMarkup("shell-brand", icons.close)}
               ${icon}<span>${escapeHtml(label)}</span>
               ${key === "approvals" && pendingApprovals().length ? `<b>${pendingApprovals().length}</b>` : ""}
 </button>
-          `).join("")}
-</nav>
-${staticMarkup("sidebar-identity",
+          `).join(""),
+    staticMarkup("sidebar-identity",
           escapeHtml(config.hiveHomeUrl),
           icons.home,
           state.error ? "Refresh needs attention" : state.bootstrap ? "Session active" : "Checking session",
@@ -374,10 +372,9 @@ ${staticMarkup("sidebar-identity",
           state.error ? "Refresh needs attention" : state.bootstrap ? "Active" : "Checking",
           escapeHtml(String(identity.actor || "U").charAt(0).toUpperCase()),
           escapeHtml(identity.actor || "Unknown"),
-          escapeHtml(titleCase(identity.role || "read_only")))}
-</aside>
-<main class="main" id="aims-main-content" tabindex="-1" ${state.sidebarOpen ? "inert" : ""}>
-        ${config.embedded ? `
+          escapeHtml(titleCase(identity.role || "read_only"))),
+    state.sidebarOpen ? "inert" : "",
+    config.embedded ? `
 <nav class="embedded-nav" aria-label="Communications sections">
 <div class="embedded-nav-scroll">
             ${navItems.map(([key, label, icon]) => `
@@ -407,28 +404,15 @@ ${staticMarkup("sidebar-identity",
 </nav>
         ` : ""}
         ` : `
-<header class="topbar">
-<button class="icon-button mobile-only aims-menu-trigger" data-action="open-sidebar"
-            aria-label="Open AIMS navigation" aria-expanded="${state.sidebarOpen}" aria-controls="aims-sidebar">
-            ${icons.menu}
-</button>
-<div class="mobile-title"><strong>${escapeHtml(config.productName)}</strong><span>${escapeHtml(titleCase(state.view))}</span></div>
-${staticMarkup("shell-search", icons.search, escapeHtml(state.search))}
-<button class="icon-button notification-button" data-action="toggle-notifications" aria-label="Notifications" aria-expanded="${state.notificationOpen}" aria-controls="notification-panel">
-            ${icons.bell}<span ${unread ? "" : "hidden"}>${unread || ""}</span>
-</button>
-</header>
-        `}
-<div class="content">
-          ${state.error && state.bootstrap ? staticMarkup("shell-snapshot-warning", escapeHtml(state.error.message || "Check the live gateway.")) : ""}
-          ${content}
-</div>
-</main>
-      ${notificationPanel()}
-      ${state.toast ? staticMarkup("shell-toast", escapeHtml(state.toast.tone), state.toast.tone === "error" ? "alert" : "status",
-        state.toast.tone === "error" ? "assertive" : "polite", escapeHtml(state.toast.message)) : ""}
-</div>
-  `;
+${staticMarkup("console-topbar", state.sidebarOpen, icons.menu, escapeHtml(config.productName),
+      escapeHtml(titleCase(state.view)), staticMarkup("shell-search", icons.search, escapeHtml(state.search)),
+      state.notificationOpen, icons.bell, unread ? "" : "hidden", unread || "")}
+        `,
+    state.error && state.bootstrap ? staticMarkup("shell-snapshot-warning", escapeHtml(state.error.message || "Check the live gateway.")) : "",
+    content,
+    notificationPanel(),
+    state.toast ? staticMarkup("shell-toast", escapeHtml(state.toast.tone), state.toast.tone === "error" ? "alert" : "status",
+        state.toast.tone === "error" ? "assertive" : "polite", escapeHtml(state.toast.message)) : "");
 }
 
 function notificationRows() {
@@ -1132,7 +1116,10 @@ function workspaceView() {
   const currentStatus = operations.operational_status || conversation.status || "open";
   const actor = state.bootstrap?.identity?.actor || "Jonathan";
   const assignedToMe = operations.owner_type === "person";
-  const replyStatus = socialThread && socialMonitorOnly
+  const isOutreach = conversation.channel === "email" && conversation.workflow?.startsWith("outreach_");
+  const turn = workspace.outreachReply?.messageId;
+  const replyDisabled = (socialThread && socialMonitorOnly) || (isOutreach && !turn);
+  const replyStatus = isOutreach && !turn ? staticMarkup("outreach-reply-unavailable") : socialThread && socialMonitorOnly
     ? "Monitoring-only mode is active; outbound social actions are locked."
     : conversation.channel === "email"
       && ["admin", "newsletter"].includes(String(workspace.emailThread?.account_key || "").toLowerCase())
@@ -1214,7 +1201,7 @@ function workspaceView() {
           escapeHtml(message.body_text || ""))}`).join("") || emptyState("No messages", "The conversation record contains no message bodies.")}
         </div>
         ${canReply ? `
-          ${staticMarkup("reply-composer", socialThread && socialMonitorOnly ? "disabled" : "",
+          ${staticMarkup("reply-composer", replyDisabled ? "disabled" : "",
             socialThread?.thread_type === "comment" && socialCapabilities?.privateCommentReplies
               ? `<label class="reply-mode"><span>Reply mode</span>${themedSelect({
                 name: "replyMode",
@@ -1226,7 +1213,7 @@ function workspaceView() {
                   { value: "private", label: "Private reply" },
                 ],
               })}</label>`
-              : "", replyStatus, replyLabel)}
+              : turn ? staticMarkup("outreach-reply-pin", escapeHtml(turn)) : "", replyStatus, replyLabel)}
         ` : `<div class="read-only-banner">Read-only role. Reply and mutation controls are disabled.</div>`}
       </section>
       <nav class="workspace-context-tabs" aria-label="Conversation context">
@@ -1514,6 +1501,8 @@ function render() {
   if (sameView && state.view === "mail" && root.querySelector("#manual-mail-dialog")?.open) return;
   const drafts = sameEntity ? [...root.querySelectorAll("#reply-form textarea, #reply-form select, #note-form textarea, #contact-edit-form input")]
     .map(control => ({ form: control.form?.id, name: control.name, value: control.value })) : [];
+  const pin = drafts.some(d => d.form === "reply-form" && d.value.trim())
+    && root.querySelector("#outreach-reply-turn")?.value;
   const active = sameEntity && root.contains(document.activeElement) ? document.activeElement : null;
   const focusId = active?.id;
   const focusForm = active?.form?.id;
@@ -1556,6 +1545,8 @@ function render() {
     const control = document.getElementById(draft.form)?.elements.namedItem(draft.name);
     if (control && "value" in control) control.value = draft.value;
   }
+  const pinControl = root.querySelector("#outreach-reply-turn");
+  if (pin && pinControl) pinControl.value = pin;
   const restoredFocus = focusId ? document.getElementById(focusId) : focusForm && focusName ? document.getElementById(focusForm)?.elements.namedItem(focusName) : null;
   if (restoredFocus && typeof restoredFocus.focus === "function") {
     restoredFocus.focus({ preventScroll: true });
@@ -2290,7 +2281,10 @@ async function submitReply(event) {
   await mutateConversation(async id => {
     let result;
     if (conversation.channel === "chat") await client.sendChat(id, message);
-    else if (conversation.channel === "email") result = await client.sendEmail(id, { message, bodyText: message });
+    else if (conversation.channel === "email") {
+      const outreachReplyMessageId = data.get("outreachReplyMessageId");
+      result = await client.sendEmail(id, { message, bodyText: message, ...(outreachReplyMessageId ? { outreachReplyMessageId } : {}) });
+    }
     else if (isSocialChannel(conversation.channel)) {
       await client.socialAction(id, "reply", { message, ...(data.get("replyMode") === "private" ? { private: true } : {}) });
     } else throw new AimsApiError("This channel does not expose a direct reply action.", { status: 409, code: "ui_reply_unsupported" });
