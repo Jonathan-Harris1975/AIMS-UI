@@ -4,17 +4,20 @@ import test from "node:test";
 
 test("outreach console exposes audited controlled-test controls and presents unavailable measurements honestly", async () => {
   const app = await readFile(new URL("../apps/console/app.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../apps/console/index.html", import.meta.url), "utf8");
   const client = await readFile(new URL("../packages/api-client/index.js", import.meta.url), "utf8");
   const gateway = await readFile(new URL("../workers/gateway/index.js", import.meta.url), "utf8");
   assert.match(app, /\["outreach", "Outreach"/);
   assert.match(app, /Authenticated controls and evidence for Guest Article and Book Feature campaigns/);
-  assert.match(app, /Configure controlled test/);
-  assert.match(app, /Suspend now/);
-  assert.match(app, /Process one authorised outbox item/);
+  assert.match(html, /Configure controlled test/);
+  assert.match(html, /Suspend now/);
+  assert.match(html, /Process one authorised outbox item/);
+  assert.match(app, /staticMarkup\("outreach-mode-controls", bookStatus\.dispatchEnabled \? "" : "disabled"\)/);
+  assert.match(app, /staticMarkup\("outreach-measurements-heading"\)/);
   assert.match(app, /Unknown delivery/);
   assert.match(app, /Recent Book Feature delivery evidence/);
   assert.match(app, /reconcileBookFeatureDelivery/);
-  assert.match(app, /Unavailable values are not presented as zero/);
+  assert.match(html, /Unavailable values are not presented as zero/);
   assert.match(app, /Promise\.allSettled\(\[\s*client\.outreachAutomationStatus\(\), client\.bookFeatureStatus\(\), client\.bookFeatureOverview\(\)/);
   assert.match(client, /outreachAutomationStatus\(\).*cache: "no-store"/);
   assert.match(client, /bookFeatureStatus\(\).*cache: "no-store"/);
