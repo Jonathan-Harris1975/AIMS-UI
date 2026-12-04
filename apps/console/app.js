@@ -1464,12 +1464,7 @@ function outreachView() {
         ${field("Per-run cap", show(bookStatus.perRunCap))}
         ${field("Daily cap", show(bookStatus.dailyCap))}
       </dl>
-      <div class="toolbar" role="group" aria-label="Shared Outreach mode controls">
-        <button class="button secondary" data-action="book-feature-assessment">Assessment mode</button>
-        <button class="button danger" data-action="book-feature-suspend">Suspend now</button>
-        <button class="button secondary" data-action="book-feature-controlled-test">Configure controlled test</button>
-        <button class="button primary" data-action="book-feature-dispatch-once" ${bookStatus.dispatchEnabled ? "" : "disabled"}>Process one authorised outbox item</button>
-      </div>`
+      ${staticMarkup("outreach-mode-controls", bookStatus.dispatchEnabled ? "" : "disabled")}`
     : `<p role="status">Book Feature status unavailable: ${escapeHtml(state.outreach?.bookStatus?.error || "refresh to retry")}</p>`}
     </section>
     <section class="panel outreach-panel">
