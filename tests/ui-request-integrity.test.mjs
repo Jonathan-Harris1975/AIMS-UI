@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8');
 function deferred() { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; }
-function harness(state, client) {
+function harness(state, client, window = { scrollY: 0 }) {
   const code = app.slice(app.indexOf('let conversationRequest = 0;'), app.indexOf('async function submitContactEdit')) +
     app.slice(app.indexOf('async function loadManualMail()'), app.indexOf('async function selectManualMailbox'));
-  return new Function('state', 'client', 'render', 'toast', 'history', 'location', 'inboxRouteViews', code + '\nreturn { openConversation, openContact, loadManualMail };')
-    (state, client, () => {}, () => {}, { replaceState() {} }, { pathname: '/', search: '' }, new Set(['inbox', 'dms', 'comments']));
+  return new Function('state', 'client', 'render', 'toast', 'history', 'location', 'inboxRouteViews', 'window', 'let queueReturn = null;\n' + code + '\nreturn { openConversation, openContact, loadManualMail, getQueueReturn: () => queueReturn };')
+    (state, client, () => {}, () => {}, { replaceState() {} }, { pathname: '/', search: '' }, new Set(['inbox', 'dms', 'comments']), window);
 }
 test('out-of-order workspace responses cannot replace the selected conversation', async () => {
   const a = deferred(), b = deferred(); const state = {};
@@ -41,4 +41,15 @@ test("conversation delete completion cannot delete the newly selected record", a
     request.resolve(); await pending;
     assert.deepEqual(state.queue,[{id:"b"}]);assert.equal(state.selectedConversationId,"b");
   } finally { globalThis.confirm = old; }
+});
+
+test('workspace refresh preserves original inbox position and filters', async () => {
+  const state = { view: 'inbox', filters: { search: 'example' } };
+  const window = { scrollY: 420 };
+  const ui = harness(state, { workspace: async id => ({ id }) }, window);
+  await ui.openConversation('a');
+  window.scrollY = 12;
+  state.filters.search = 'changed';
+  await ui.openConversation('a');
+  assert.deepEqual(ui.getQueueReturn(), { view: 'inbox', filters: { search: 'example' }, scroll: 420, id: 'a' });
 });
