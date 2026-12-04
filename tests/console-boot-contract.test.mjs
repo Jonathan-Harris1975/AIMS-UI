@@ -72,6 +72,27 @@ test("Outreach composer keeps a drafted reply pinned to its displayed inbound tu
   const html = await readFile(resolve(root, "apps/console/index.html"), "utf8");
   assert.match(app, /workspace\.outreachReply\?\.messageId/);
   assert.match(html, /type="hidden" id="outreach-reply-turn" name="outreachReplyMessageId"/);
-  assert.match(app, /drafts.*reply-form.*select/); // general draft restoration captures user-entered fields and pinned hidden turn
+  assert.match(app, /const pinnedTurn = drafts\.some\(draft => draft\.form === "reply-form" && draft\.name === "message" && draft\.value\.trim\(\)\)/);
+  assert.match(app, /if \(turnControl\) turnControl\.value = pinnedTurn/);
   assert.match(app, /data\.get\("outreachReplyMessageId"\)/);
+});
+
+test("console refresh preserves an existing draft turn but advances a fresh composer", async () => {
+  const app = await readFile(resolve(root, "apps/console/app.js"), "utf8");
+  const capture = app.slice(app.indexOf("  const drafts = sameEntity"), app.indexOf("  const active = sameEntity"));
+  const restore = app.slice(app.indexOf("  for (const draft of drafts)"), app.indexOf("  const restoredFocus"));
+  const simulateRefresh = new Function("root", "document", "sameEntity", "refresh", capture + "\nrefresh();\n" + restore);
+  for (const [text, sameEntity, expected] of [["Draft response", true, "old"], ["   ", true, "new"], ["Draft response", false, "new"]]) {
+    const form = { id: "reply-form" };
+    const control = { value: "old" };
+    const input = { form, name: "message", value: text };
+    const fields = { namedItem: name => name === "message" ? input : null };
+    const root = { querySelectorAll: () => [input], querySelector: () => control };
+    simulateRefresh(root, { getElementById: () => ({ elements: fields }) }, sameEntity, () => {
+      control.value = "new";
+      input.value = "";
+    });
+    assert.equal(control.value, expected);
+    assert.equal(input.value, sameEntity ? text : "");
+  }
 });

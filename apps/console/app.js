@@ -1499,8 +1499,11 @@ function render() {
   const sameEntity = sameView && renderedEntity === entity;
   // An open composer is a live form. Never replace its DOM for a background render.
   if (sameView && state.view === "mail" && root.querySelector("#manual-mail-dialog")?.open) return;
-  const drafts = sameEntity ? [...root.querySelectorAll("#reply-form textarea, #reply-form select, #reply-form input[type=\"hidden\"], #note-form textarea, #contact-edit-form input")]
+  const drafts = sameEntity ? [...root.querySelectorAll("#reply-form textarea, #reply-form select, #note-form textarea, #contact-edit-form input")]
     .map(control => ({ form: control.form?.id, name: control.name, value: control.value })) : [];
+  // Only a non-empty draft belongs to the previously displayed inbound turn.
+  const pinnedTurn = drafts.some(draft => draft.form === "reply-form" && draft.name === "message" && draft.value.trim())
+    ? root.querySelector("#outreach-reply-turn")?.value : null;
   const active = sameEntity && root.contains(document.activeElement) ? document.activeElement : null;
   const focusId = active?.id;
   const focusForm = active?.form?.id;
@@ -1543,6 +1546,8 @@ function render() {
     const control = document.getElementById(draft.form)?.elements.namedItem(draft.name);
     if (control && "value" in control) control.value = draft.value;
   }
+  const turnControl = pinnedTurn && root.querySelector("#outreach-reply-turn");
+  if (turnControl) turnControl.value = pinnedTurn;
   const restoredFocus = focusId ? document.getElementById(focusId) : focusForm && focusName ? document.getElementById(focusForm)?.elements.namedItem(focusName) : null;
   if (restoredFocus && typeof restoredFocus.focus === "function") {
     restoredFocus.focus({ preventScroll: true });
