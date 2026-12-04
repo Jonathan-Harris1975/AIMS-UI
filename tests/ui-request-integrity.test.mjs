@@ -6,7 +6,9 @@ function deferred() { let resolve; const promise = new Promise(r => { resolve = 
 function harness(state, client, window = { scrollY: 0 }) {
   const code = app.slice(app.indexOf('let conversationRequest = 0;'), app.indexOf('async function submitContactEdit')) +
     app.slice(app.indexOf('async function loadManualMail()'), app.indexOf('async function selectManualMailbox'));
-  return new Function('state', 'client', 'render', 'toast', 'history', 'location', 'inboxRouteViews', 'window', 'let queueReturn = null;\n' + code + '\nreturn { openConversation, openContact, loadManualMail, getQueueReturn: () => queueReturn };')
+  const body = 'let queueReturn = null;\n' + code +
+    '\nreturn { openConversation, openContact, loadManualMail, getQueueReturn: () => queueReturn };';
+  return new Function('state', 'client', 'render', 'toast', 'history', 'location', 'inboxRouteViews', 'window', body)
     (state, client, () => {}, () => {}, { replaceState() {} }, { pathname: '/', search: '' }, new Set(['inbox', 'dms', 'comments']), window);
 }
 test('out-of-order workspace responses cannot replace the selected conversation', async () => {
