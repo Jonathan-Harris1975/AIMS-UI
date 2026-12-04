@@ -1423,11 +1423,11 @@ function outreachView() {
   const occurrenceList = occurrences?.length ? `<ul>${occurrences.map((row) => `<li>`
     + `<strong>${escapeHtml(show(row.local_date))}</strong> · ${escapeHtml(show(row.status))}`
     + `${row.error_code ? ` · ${escapeHtml(row.error_code)}` : ""}</li>`).join("")}</ul>`
-    : "<p>No occurrence records have been returned.</p>";
+    : staticMarkup("outreach-occurrences-empty");
   const recentOutbox = overview?.outbox?.recent;
   const guestOutbox = overview?.guestArticleControlled?.recent;
   const outboxTable = (rows, campaign, caption, canFlag) => !Array.isArray(rows)
-    ? '<p role="status">Delivery evidence unavailable; refresh to retry.</p>'
+    ? staticMarkup("outreach-delivery-unavailable")
     : rows.length ? `<div class="table-wrap"><table><caption>${escapeHtml(caption)}</caption>
     ${staticMarkup("outreach-outbox-table-head")}<tbody>
     ${rows.map((row) => {
@@ -1485,7 +1485,7 @@ function outreachView() {
       ${occurrences ? `<details class="outreach-occurrences">`
     + `<summary>Recent scheduled occurrences (${occurrences.length})</summary>${occurrenceList}</details>` : ""}
       ${outboxTable(recentOutbox, "Book Feature", "Recent Book Feature delivery evidence", true)}
-      <p class="muted">Definitive delivery, bounce or failure requires authenticated provider evidence.</p>
+      ${staticMarkup("outreach-delivery-note")}
     </section>
     <section class="panel outreach-panel">${staticMarkup("outreach-measurements-heading")}
       <dl class="outreach-status-grid">
