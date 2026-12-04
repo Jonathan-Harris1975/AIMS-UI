@@ -1415,7 +1415,7 @@ function outreachView() {
     + `<strong>${escapeHtml(value)}</strong><small>${escapeHtml(note)}</small></article>`;
   const field = (label, value) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
   const campaignTable = campaigns?.length ? `<div class="table-wrap"><table>
-    <thead><tr><th>Week</th><th>Book</th><th>State</th><th>Updated</th></tr></thead><tbody>
+    ${staticMarkup("outreach-campaign-table-head")}<tbody>
     ${campaigns.map((row) => `<tr><td>${escapeHtml(show(row.iso_week))}</td>`
       + `<td>${escapeHtml(show(row.title))}</td><td>${escapeHtml(show(row.state))}</td>`
       + `<td>${escapeHtml(row.updated_at ? formatDateTime(row.updated_at) : "Unavailable")}</td></tr>`).join("")}
@@ -1429,7 +1429,7 @@ function outreachView() {
   const outboxTable = (rows, campaign, caption, canFlag) => !Array.isArray(rows)
     ? '<p role="status">Delivery evidence unavailable; refresh to retry.</p>'
     : rows.length ? `<div class="table-wrap"><table><caption>${escapeHtml(caption)}</caption>
-    <thead><tr><th>Outbox</th><th>Status</th><th>Attempts</th><th>Updated</th><th>Action</th></tr></thead><tbody>
+    ${staticMarkup("outreach-outbox-table-head")}<tbody>
     ${rows.map((row) => {
     const action = canFlag && row.status === "accepted"
       ? `<button class="button secondary" data-action="book-feature-reconcile" data-outbox-id="${escapeHtml(row.id)}">Flag unknown</button>`
@@ -1454,7 +1454,7 @@ function outreachView() {
     ? "Dispatch enabled" : bookStatus.dispatchEnabled === false ? "No dispatch authorised" : "Dispatch status unavailable" : "Status unavailable")}
     </div>
     <section class="panel outreach-panel">
-      <header><div><h2>Shared Outreach controls</h2><p>Mode, kill switch, allowlist and caps apply to both campaigns.</p></div></header>
+      ${staticMarkup("outreach-shared-heading")}
       ${bookStatus ? `<p>Scheduler owner: ${escapeHtml(show(bookStatus.schedulerOwner))} · Pilot authorised: `
     + `${bookStatus.pilotAuthorised === true ? "Yes" : bookStatus.pilotAuthorised === false ? "No" : "Unavailable"}`
     + ` · Configuration version: ${escapeHtml(show(bookStatus.configurationVersion))}</p>
@@ -1468,7 +1468,7 @@ function outreachView() {
     : `<p role="status">Book Feature status unavailable: ${escapeHtml(state.outreach?.bookStatus?.error || "refresh to retry")}</p>`}
     </section>
     <section class="panel outreach-panel">
-      <header><div><h2>Guest Article campaign</h2><p>Configuration and controlled-test delivery evidence.</p></div></header>
+      ${staticMarkup("outreach-guest-heading")}
       ${guest ? `<dl class="outreach-status-grid">
         ${field("Initial sending", guest.sendEnabled ? "Enabled in configuration" : "Disabled")}
         ${field("Automatic follow-up", guest.followUpEnabled ? "Enabled in configuration" : "Disabled")}
@@ -1480,14 +1480,14 @@ function outreachView() {
       ${outboxTable(guestOutbox, "Guest Article", "Recent Guest Article delivery evidence", false)}
     </section>
     <section class="panel outreach-panel">
-      <header><div><h2>Book Feature campaign</h2><p>Schedule and delivery evidence.</p></div></header>
+      ${staticMarkup("outreach-book-heading")}
       ${campaigns ? campaignTable : `<p role="status">Campaign history unavailable: ${escapeHtml(state.outreach?.bookOverview?.error || "refresh to retry")}</p>`}
       ${occurrences ? `<details class="outreach-occurrences">`
     + `<summary>Recent scheduled occurrences (${occurrences.length})</summary>${occurrenceList}</details>` : ""}
       ${outboxTable(recentOutbox, "Book Feature", "Recent Book Feature delivery evidence", true)}
       <p class="muted">Definitive delivery, bounce or failure requires authenticated provider evidence.</p>
     </section>
-    <section class="panel outreach-panel"><header><div><h2>Measurements</h2><p>Unavailable values are not presented as zero.</p></div></header>
+    <section class="panel outreach-panel">${staticMarkup("outreach-measurements-heading")}
       <dl class="outreach-status-grid">
         ${field("Candidate references", show(overview?.evidence?.candidateReferences))}
         ${field("Qualified opportunities", show(overview?.opportunities?.qualified))}
