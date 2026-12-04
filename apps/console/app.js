@@ -1837,8 +1837,10 @@ let conversationRequest = 0;
 let contactRequest = 0;
 let mailRequest = 0;
 async function openConversation(conversationId) {
-  if (inboxRouteViews.has(state.view) || (state.view === "workspace" && typeof queueReturn !== "undefined" && queueReturn)) {
-    queueReturn = { view: queueReturn?.view || state.view, filters: { ...state.filters }, scroll: window.scrollY, id: conversationId };
+  if (inboxRouteViews.has(state.view)) {
+    queueReturn = { view: state.view, filters: { ...state.filters }, scroll: window.scrollY, id: conversationId };
+  } else if (state.view === "workspace" && queueReturn) {
+    queueReturn.id = conversationId;
   }
   const request = ++conversationRequest;
   const current = () => request === conversationRequest && state.view === "workspace" && state.selectedConversationId === conversationId;
