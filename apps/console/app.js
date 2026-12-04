@@ -1499,7 +1499,7 @@ function render() {
   const sameEntity = sameView && renderedEntity === entity;
   // An open composer is a live form. Never replace its DOM for a background render.
   if (sameView && state.view === "mail" && root.querySelector("#manual-mail-dialog")?.open) return;
-  const drafts = sameEntity ? [...root.querySelectorAll("#reply-form textarea, #reply-form select, #note-form textarea, #contact-edit-form input")]
+  const drafts = sameEntity ? [...root.querySelectorAll("#reply-form textarea, #reply-form select, #reply-form input[type=\"hidden\"], #note-form textarea, #contact-edit-form input")]
     .map(control => ({ form: control.form?.id, name: control.name, value: control.value })) : [];
   const active = sameEntity && root.contains(document.activeElement) ? document.activeElement : null;
   const focusId = active?.id;
