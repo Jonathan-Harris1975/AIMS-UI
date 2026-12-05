@@ -77,7 +77,7 @@ class NativeAutoMergeTests(unittest.TestCase):
             patch.object(native_auto_merge, "enable") as enable,
         ):
             native_auto_merge.reconcile(summary)
-        enable.assert_called_once_with("PR_node_7")
+        enable.assert_called_once_with("PR_node_7", 7, sha)
 
 
     def test_transient_unstable_merge_is_deferred_but_other_errors_fail(self):
