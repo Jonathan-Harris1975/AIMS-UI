@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { isDeepStrictEqual } from "node:util";
+import { gzipSync } from "node:zlib";
 
 // The repository pins the Node.js toolchain in package.json and CI. Node ships
 // Acorn for its own parser/tooling; --expose-internals makes that parser
@@ -16,9 +17,9 @@ function tokens(source) {
   return [...acorn.tokenizer(source, parseOptions)].filter((token) => token.type.label !== "eof");
 }
 
-function separator(previousText, nextText, between) {
+function separator(previousText, nextText, between, preserveLineBreak) {
   if (!between) return "";
-  if (/\r|\n/u.test(between)) {
+  if (preserveLineBreak && /[\r\n\u2028\u2029]/u.test(between)) {
     if (safeNewlineAfter.has(previousText) || safeNewlineBefore.has(nextText)) return "";
     return "\n";
   }
@@ -32,8 +33,7 @@ function separator(previousText, nextText, between) {
   return "";
 }
 
-export function compactJavaScript(source) {
-  const before = tokens(source);
+function emit(source, before, preserveLineBreak) {
   let compacted = "";
   let previous = null;
   let previousEnd = 0;
@@ -42,29 +42,55 @@ export function compactJavaScript(source) {
     const text = source.slice(token.start, token.end);
     if (previous) {
       const previousText = source.slice(previous.start, previous.end);
-      compacted += separator(previousText, text, source.slice(previousEnd, token.start));
+      compacted += separator(previousText, text, source.slice(previousEnd, token.start), preserveLineBreak(previousEnd));
     }
     compacted += text;
     previous = token;
     previousEnd = token.end;
   }
-  compacted += "\n";
+  return compacted + "\n";
+}
 
+function tokenStreamUnchanged(before, compacted) {
   // Re-parse and compare the lexical stream. This catches accidental changes to
   // strings, templates, regexes or token boundaries before a build can ship.
-  acorn.parse(compacted, parseOptions);
   const after = tokens(compacted);
-  if (before.length !== after.length) {
-    throw new Error(`JavaScript compaction changed token count: ${before.length} -> ${after.length}.`);
-  }
-  before.forEach((token, index) => {
-    const next = after[index];
-    if (token.type.label !== next.type.label || !isDeepStrictEqual(token.value, next.value)) {
-      throw new Error(`JavaScript compaction changed token ${index} (${token.type.label}).`);
-    }
-  });
+  return before.length === after.length && before.every((token, index) =>
+    token.type.label === after[index].type.label && isDeepStrictEqual(token.value, after[index].value));
+}
 
-  return compacted;
+function parseStructure(source, onInsertedSemicolon) {
+  // Ignore byte offsets, not syntax fields or literal values. This deliberately
+  // detects ASI, return/yield line breaks and parse changes even when tokens match.
+  return JSON.stringify(acorn.parse(source, { ...parseOptions, onInsertedSemicolon }), (key, value) =>
+    key === "start" || key === "end" ? undefined : typeof value === "bigint" ? String(value) : value);
+}
+
+export function compactJavaScript(source) {
+  const before = tokens(source);
+  const insertedSemicolons = new Set();
+  const original = parseStructure(source, (offset) => insertedSemicolons.add(offset));
+  const candidates = new Set([
+    emit(source, before, () => true),
+    emit(source, before, (offset) => insertedSemicolons.has(offset)),
+    emit(source, before, () => false),
+  ]);
+  let best;
+  let bestGzipBytes = Infinity;
+  for (const candidate of candidates) {
+    try {
+      if (parseStructure(candidate) !== original || !tokenStreamUnchanged(before, candidate)) continue;
+      const gzipBytes = gzipSync(candidate, { level: 9 }).byteLength;
+      if (best === undefined || gzipBytes < bestGzipBytes || (gzipBytes === bestGzipBytes && candidate.length < best.length)) {
+        best = candidate;
+        bestGzipBytes = gzipBytes;
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+  }
+  if (best === undefined) throw new Error("JavaScript compaction changed token stream or syntax.");
+  return best;
 }
 
 if (process.argv.length < 3) throw new Error("Provide at least one JavaScript file to compact.");
