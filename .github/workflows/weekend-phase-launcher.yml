@@ -6,13 +6,10 @@ on:
     - cron: "0 23 * * 5"
     - cron: "16 20 1 * *"
     - cron: "16 19 1 * *"
-    - cron: "30 13 * * 0"
-    - cron: "30 12 * * 0"
-    - cron: "15 16,18,20,22 * * 0"
   workflow_dispatch:
     inputs:
       phase:
-        description: "Phase to dispatch"
+        description: "Phase to dispatch (Repository Council is manual only)"
         required: true
         default: ci
         type: choice
@@ -65,12 +62,7 @@ jobs:
                 phase="ci"; workflow="ci.yml" ;;
               "16 19 1 * *:+0100"|"16 20 1 * *:+0000")
                 phase="dast"; workflow="dast.yml" ;;
-              "30 12 * * 0:+0100"|"30 13 * * 0:+0000")
-                phase="council"; workflow="council.yml" ;;
             esac
-          fi
-          if [ "$SCHEDULE_EXPR" = "15 16,18,20,22 * * 0" ]; then
-            phase="council-recovery"; workflow="council.yml"
           fi
           if [ -z "$phase" ]; then
             echo "Scheduled UTC/DST duplicate is outside the intended Europe/London slot; no action."
@@ -93,17 +85,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$PHASE" = "council-recovery" ]; then
-            sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEFAULT_BRANCH" --jq .sha)"
-            runs="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&per_page=100" | jq 'map(.workflow_runs) | add')"
-            if jq -e 'any(.[]; .name == "Persist completed Council report to R2" and (.conclusion == "success" or .status != "completed"))' <<< "$runs" >/dev/null; then exit 0; fi
-            if jq -e 'any(.[]; .name == "Repository Council" and .status != "completed")' <<< "$runs" >/dev/null; then exit 0; fi
-            attempts="$(jq '[.[] | select(.name == "Repository Council")] | length' <<< "$runs")"
-            if [ "$attempts" -ge 3 ]; then echo "::error::Council retry budget exhausted for $sha"; exit 1; fi
-            if ! jq -e 'any(.[]; .name == "Validate AIMS UI" and .event != "pull_request" and .conclusion == "success")' <<< "$runs" >/dev/null; then exit 0; fi
-            gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f target_sha="$sha"
-            exit 0
-          fi
           workflows=("$WORKFLOW")
           if [ "$PHASE" = "ci" ]; then
             workflows+=("codeql.yml" "security.yml")
@@ -117,5 +98,5 @@ jobs:
         run: |
           echo "CI: Sat 00:00–Sat 02:30"
           echo "DAST: monthly on the 1st at 20:00 Europe/London"
-          echo "Council: Sun 13:30–Sun 16:00"
+          echo "Repository Council: on demand (Run workflow → phase=council)"
           echo "Weekend operating envelope: Friday 20:00 to Monday 04:00 Europe/London"
