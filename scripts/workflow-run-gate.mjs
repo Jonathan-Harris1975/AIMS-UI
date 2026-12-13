@@ -16,16 +16,16 @@ export function assessDeployedIntegrationClosure({
   attestation,
 }) {
   const required = eventName === 'workflow_run'
-    && sourceEvent === 'push'
+    && ['push', 'workflow_dispatch'].includes(sourceEvent)
     && sourceConclusion === REQUIRED_CONCLUSION
     && sourceBranch === REQUIRED_BRANCH
     && Boolean(repository)
     && sourceRepository === repository
 
   if (!required) {
-    let reason = 'event is not a successful same-repository main-branch push'
+    let reason = 'event is not a successful same-repository main-branch push or dispatch'
     if (eventName !== 'workflow_run') reason = `event ${eventName || '(missing)'} is outside the workflow_run release scope`
-    else if (sourceEvent !== 'push') reason = `source event ${sourceEvent || '(missing)'} is not a push`
+    else if (!['push', 'workflow_dispatch'].includes(sourceEvent)) reason = `source event ${sourceEvent || '(missing)'} is not a push or workflow_dispatch`
     else if (sourceConclusion !== REQUIRED_CONCLUSION) reason = `source workflow conclusion ${sourceConclusion || '(missing)'} is not success`
     else if (sourceBranch !== REQUIRED_BRANCH) reason = `source branch ${sourceBranch || '(missing)'} is not main`
     else if (sourceRepository !== repository) reason = 'source run is not from this repository'
