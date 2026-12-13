@@ -1,7 +1,7 @@
 name: AIMS-UI deployed integration
 
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] exact-SHA verifier accepts only successful same-repository main pushes
+  workflow_run: # zizmor: ignore[dangerous-triggers] exact-SHA verifier accepts successful same-repository main CI runs
     workflows: ["Validate AIMS UI"]
     types: [completed]
 permissions:
@@ -14,7 +14,8 @@ concurrency:
 jobs:
   integration:
     if: >-
-      ${{ github.event.workflow_run.event == 'push' &&
+      ${{ (github.event.workflow_run.event == 'push' ||
+          github.event.workflow_run.event == 'workflow_dispatch') &&
           github.event.workflow_run.conclusion == 'success' &&
           github.event.workflow_run.head_branch == 'main' &&
           github.event.workflow_run.head_repository.full_name == github.repository }}
