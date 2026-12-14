@@ -234,3 +234,16 @@ test('quarantine cleanup sends explicit reasons and defaults to a non-mutating p
   assert.equal(calls[4].url, '/console/api/quarantine?status=history&limit=500');
   for (const call of calls.slice(0, 4)) assert.ok(call.headers.has('idempotency-key'));
 });
+
+test("intelligence correction uses the conversation-scoped AIMS endpoint", async () => {
+  let captured;
+  const client = new AimsCommsClient({ baseUrl: "/console/api", fetchImpl: async (url, options) => {
+    captured = { url, options };
+    return new Response(JSON.stringify({ ok: true, decisionId: "dec_123" }), { status: 201, headers: { "content-type": "application/json" } });
+  } });
+  const result = await client.recordIntelligenceCorrection("cnv/123", { category: "tone", correctionType: "edited" });
+  assert.equal(result.decisionId, "dec_123");
+  assert.equal(captured.url, "/console/api/intelligence/conversations/cnv%2F123/corrections");
+  assert.equal(captured.options.method, "POST");
+  assert.deepEqual(JSON.parse(captured.options.body), { category: "tone", correctionType: "edited" });
+});

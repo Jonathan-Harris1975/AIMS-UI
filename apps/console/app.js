@@ -657,44 +657,28 @@ function dashboardView() {
       `<button class="button secondary" data-action="refresh">Refresh data</button>
 <button class="button primary" data-view="inbox">Open inbox</button>`,
     )}
-<div class="dashboard-health" role="status" title="${state.monitoringUnavailable || state.error ? "Incomplete snapshot" : "Configuration snapshot"}">
-${signalLamp(state.monitoringUnavailable || state.error ? "amber" : "neutral")}
-<span><strong>Channel monitoring</strong>
-<span class="sr-only">${state.monitoringUnavailable || state.error ? "Incomplete snapshot" : "Configuration snapshot"}</span>
-<small>
-          Configuration and reported worker state, not verified channel health. ${state.monitoringUnavailable ? "Some monitoring is unavailable · " : ""}
-          Social: ${!socialPoll ? "Unknown" : socialPoll.pollWorkerEnabled ? "Enabled" : "Off"} ·
-          Mail: ${!state.emailStatus ? "Unknown" : emailAccount.workerRunning ? "Polling" : emailAccount.workerStarted ? "Scheduled" : "Off"} ·
-          Chat: ${!chat ? "Unknown" : chat.enabled ? "Enabled" : "Off"}
-</small>
-</span>
-<button type="button" class="text-button" data-view="settings">View monitoring</button>
-</div>
+${staticMarkup("dashboard-health",
+      state.monitoringUnavailable || state.error ? "Incomplete snapshot" : "Configuration snapshot",
+      signalLamp(state.monitoringUnavailable || state.error ? "amber" : "neutral"),
+      state.monitoringUnavailable ? "Some monitoring is unavailable · " : "",
+      !socialPoll ? "Unknown" : socialPoll.pollWorkerEnabled ? "Enabled" : "Off",
+      !state.emailStatus ? "Unknown" : emailAccount.workerRunning ? "Polling" : emailAccount.workerStarted ? "Scheduled" : "Off",
+      !chat ? "Unknown" : chat.enabled ? "Enabled" : "Off")}
     ${summaryCards()}
 <div class="dashboard-grid">
-<section class="panel panel-wide">
-<header class="panel-header">
-<div><strong>Needs attention</strong><span>Loaded queue exceptions</span></div>
-<button class="text-button" data-view="inbox">View inbox</button>
-</header>
-        ${urgent.length ? queueTable(urgent, 5, true) : state.error ? emptyState(
+${staticMarkup("dashboard-attention", urgent.length ? queueTable(urgent, 5, true) : state.error ? emptyState(
           "Attention status unavailable",
           "Refresh failed. Current exceptions are unknown.",
         ) : emptyState(
           "No conversations need attention",
           "No exceptions in the loaded queue.",
-        )}
-</section>
-<section class="panel channel-panel">
-<header class="panel-header"><div><strong>Channel mix</strong><span>${state.error ? "Last loaded queue · refresh failed" : "Loaded queue distribution"}</span></div></header>
-<div class="channel-bars">
-          ${channelCounts.map(([channel, count]) => `<div>
+        ))}
+${staticMarkup("dashboard-channel", state.error ? "Last loaded queue · refresh failed" : "Loaded queue distribution",
+      channelCounts.map(([channel, count]) => `<div>
 <span>${escapeHtml(channelLabel(channel))}</span>
 <div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div>
 <b>${count}</b>
-</div>`).join("") || `<p class="muted">${state.error ? "Distribution unavailable until the queue refresh recovers." : "No queue records yet."}</p>`}
-</div>
-</section>
+</div>`).join("") || `<p class="muted">${state.error ? "Distribution unavailable until the queue refresh recovers." : "No queue records yet."}</p>`)}
 </div>
   `);
 }
@@ -1029,6 +1013,18 @@ function settingsView() {
 <button class="button secondary" data-action="poll-email" ${emailPollDisabled ? "disabled" : ""}>Poll info inbox now</button>
 </div>
 <p class="muted">Info@ only; respects business hours, lease and UID cursor.</p>` : "";
+  const socialSetup = staticMarkup("settings-social",
+    labelledSignal(!socialLoaded ? "neutral" : social.monitorOnly ? "amber" : "green",
+      !socialLoaded ? "Social configuration unknown" : social.monitorOnly ? "Monitoring only" : "Outbound enabled", "state"),
+    !socialLoaded ? "Poll worker unknown" : social.pollWorkerEnabled ? "Poll worker enabled" : "Poll worker disabled",
+    ["facebook", "instagram", "youtube"].map(platform => {
+      const cap = channels[platform] || {};
+      return `<article><strong>${escapeHtml(channelLabel(platform))}</strong>`
+        + `<span>${!socialLoaded ? "Unknown" : cap.enabled ? "Configured" : "Disabled"}</span>`
+        + `<small>${!socialLoaded ? "Capabilities unavailable" : cap.directMessages ? "DMs + comments" : "Comments only"}</small></article>`;
+    }).join(""),
+    canManageSocial ? `${staticMarkup("settings-social-actions", state.socialBusy ? "disabled aria-busy=\"true\"" : "")}`
+      + `${state.socialBusy ? '<p class="async-status" role="status" aria-live="polite">Updating social provider status…</p>' : ""}` : "");
   return shell(`
     ${pageHeader(
       "Settings",
@@ -1054,28 +1050,7 @@ ${staticMarkup("settings-email",
           !chatLoaded ? "Unknown" : chat.enabled ? `Enabled · ${escapeHtml(chat.transport || "unknown")}` : "Disabled",
           !chatLoaded ? "Unknown" : chat.aiWorkflowEnabled ? "Enabled" : "Disabled",
           emailPollActions)}
-<section class="panel settings-card social-settings-card"><h3>Social channel setup</h3>
-<div class="social-status-strip">
-${labelledSignal(!socialLoaded ? "neutral" : social.monitorOnly ? "amber" : "green",
-            !socialLoaded ? "Social configuration unknown" : social.monitorOnly ? "Monitoring only" : "Outbound enabled", "state")}
-<span>${!socialLoaded ? "Poll worker unknown" : social.pollWorkerEnabled ? "Poll worker enabled" : "Poll worker disabled"}</span>
-</div>
-<div class="social-capability-grid">
-          ${["facebook", "instagram", "youtube"].map((platform) => {
-            const cap = channels[platform] || {};
-            return `<article>
-<strong>${escapeHtml(channelLabel(platform))}</strong>
-<span>${!socialLoaded ? "Unknown" : cap.enabled ? "Configured" : "Disabled"}</span>
-<small>${!socialLoaded ? "Capabilities unavailable" : cap.directMessages ? "DMs + comments" : "Comments only"}</small>
-</article>`;
-          }).join("")}
-</div>
-        ${canManageSocial ? `${staticMarkup("settings-social-actions",
-          state.socialBusy ? "disabled aria-busy=\"true\"" : "")}
-        ${state.socialBusy
-          ? `<p class="async-status" role="status" aria-live="polite">Updating social provider status…</p>`
-          : ""}` : ""}
-</section>
+${socialSetup}
 ${staticMarkup("settings-responsive",
           escapeHtml(state.bootstrap?.responsiveContract?.minimumWidth || 320),
           escapeHtml(state.bootstrap?.responsiveContract?.pagination || "cursor"),
@@ -1113,6 +1088,7 @@ function workspaceView() {
   const socialMonitorOnly = state.socialStatus?.monitoring?.monitorOnly === true;
   const role = state.bootstrap?.identity?.role || "read_only";
   const canReply = roleAllows(role, "reply");
+  const correctionPanel = canReply ? staticMarkup("intelligence-correction-panel", staticMarkup("intelligence-correction-form", escapeHtml(conversation.id))) : "";
   const canApprove = roleAllows(role, "approve");
   const currentStatus = operations.operational_status || conversation.status || "open";
   const actor = state.bootstrap?.identity?.actor || "Jonathan";
@@ -1201,6 +1177,7 @@ function workspaceView() {
           escapeHtml(formatDateTime(message.received_at || message.created_at)),
           escapeHtml(message.body_text || ""))}`).join("") || emptyState("No messages", "The conversation record contains no message bodies.")}
         </div>
+        ${correctionPanel}
         ${canReply ? `
           ${staticMarkup("reply-composer", replyDisabled ? "disabled" : "",
             socialThread?.thread_type === "comment" && socialCapabilities?.privateCommentReplies
@@ -1661,6 +1638,7 @@ function bindEvents() {
   root.querySelector('[data-action="delete-conversation"]')?.addEventListener("click", deleteConversation);
   root.querySelector("#note-form")?.addEventListener("submit", submitNote);
   root.querySelector("#reply-form")?.addEventListener("submit", submitReply);
+  root.querySelectorAll("[data-correction-conversation]").forEach((form) => form.addEventListener("submit", submitIntelligenceCorrection));
   root.querySelector('[data-action="analyse"]')?.addEventListener("click", analyseConversation);
   root.querySelectorAll("[data-approval-id]").forEach((button) => button.addEventListener("click", () => decideApproval(button.dataset.approvalId, button.dataset.decision)));
   root.querySelectorAll("[data-attachment-id]").forEach((button) => button.addEventListener("click", () => downloadAttachment(button.dataset.attachmentId, button)));
@@ -1854,6 +1832,19 @@ async function openConversation(conversationId) {
       if (current()) render();
     }
   }
+}
+
+async function submitIntelligenceCorrection(event) {
+  event.preventDefault();
+  const form = event.currentTarget, submit = form.querySelector("button");
+  if (submit.disabled) return;
+  submit.disabled = true;
+  try {
+    await client.recordIntelligenceCorrection(form.dataset.correctionConversation, Object.fromEntries(new FormData(form)));
+    toast("Correction recorded.");
+  } catch (error) {
+    toast(error.message || "Correction could not be recorded.", "error");
+  } finally { submit.disabled = false; }
 }
 
 async function openContact(contactId) {

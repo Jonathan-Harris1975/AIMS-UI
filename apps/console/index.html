@@ -91,6 +91,29 @@
             </div>
           </article>
   </template>
+  <template id="intelligence-correction-form">
+    <form class="intelligence-correction-form" data-correction-conversation="{{0}}">
+      <p>Record a correction for the latest linked decision in this conversation.</p>
+      <label>Reason<select name="category" required><option value="factual">Factual</option><option value="tone">Tone</option><option value="policy">Policy</option><option value="timing">Timing</option><option value="overreach">Overreach</option><option value="underreach">Underreach</option></select></label>
+      <label>Change<select name="correctionType" required><option value="edited">Edited</option><option value="retracted">Retracted</option><option value="overridden">Overridden</option></select></label>
+      <button class="button secondary" type="submit">Record correction</button>
+    </form>
+  </template>
+  <template id="intelligence-correction-panel"><section class="panel detail-card"><header><strong>Operator correction</strong><span>Records the reason category.</span></header>{{0}}</section></template>
+  <template id="dashboard-health">
+<div class="dashboard-health" role="status" title="{{0}}">{{1}}
+<span><strong>Channel monitoring</strong><span class="sr-only">{{0}}</span>
+<small>Configuration and reported worker state, not verified channel health. {{2}}Social: {{3}} · Mail: {{4}} · Chat: {{5}}</small></span>
+<button type="button" class="text-button" data-view="settings">View monitoring</button></div>
+  </template>
+  <template id="dashboard-channel">
+<section class="panel channel-panel"><header class="panel-header"><div><strong>Channel mix</strong><span>{{0}}</span></div></header>
+<div class="channel-bars">{{1}}</div></section>
+  </template>
+  <template id="dashboard-attention">
+<section class="panel panel-wide"><header class="panel-header"><div><strong>Needs attention</strong><span>Loaded queue exceptions</span></div>
+<button class="text-button" data-view="inbox">View inbox</button></header>{{0}}</section>
+  </template>
   <template id="note-composer">
 <form id="note-form" class="note-form">
             <textarea name="bodyText" rows="2" placeholder="Add a private note"
@@ -220,6 +243,11 @@
 <button class="button secondary" data-action="reconcile-social" data-slot-0="">Reconcile webhooks</button>
 <button class="button secondary" data-action="poll-social" data-slot-0="">Run poll now</button>
 </div>
+  </template>
+  <template id="settings-social">
+<section class="panel settings-card social-settings-card"><h3>Social channel setup</h3>
+<div class="social-status-strip">{{0}}<span>{{1}}</span></div>
+<div class="social-capability-grid">{{2}}</div>{{3}}</section>
   </template>
   <template id="notification-panel-template">
 <aside class="notification-panel" id="notification-panel" role="dialog" aria-labelledby="notification-panel-title" tabindex="-1">
