@@ -1019,12 +1019,13 @@ function settingsView() {
     !socialLoaded ? "Poll worker unknown" : social.pollWorkerEnabled ? "Poll worker enabled" : "Poll worker disabled",
     ["facebook", "instagram", "youtube"].map(platform => {
       const cap = channels[platform] || {};
-      return `<article><strong>${escapeHtml(channelLabel(platform))}</strong>`
-        + `<span>${!socialLoaded ? "Unknown" : cap.enabled ? "Configured" : "Disabled"}</span>`
-        + `<small>${!socialLoaded ? "Capabilities unavailable" : cap.directMessages ? "DMs + comments" : "Comments only"}</small></article>`;
+      return staticMarkup("settings-social-platform",
+        escapeHtml(channelLabel(platform)),
+        !socialLoaded ? "Unknown" : cap.enabled ? "Configured" : "Disabled",
+        !socialLoaded ? "Capabilities unavailable" : cap.directMessages ? "DMs + comments" : "Comments only");
     }).join(""),
-    canManageSocial ? `${staticMarkup("settings-social-actions", state.socialBusy ? "disabled aria-busy=\"true\"" : "")}`
-      + `${state.socialBusy ? '<p class="async-status" role="status" aria-live="polite">Updating social provider status…</p>' : ""}` : "");
+    canManageSocial ? staticMarkup("settings-social-actions", state.socialBusy ? "disabled aria-busy=\"true\"" : "")
+      + (state.socialBusy ? '<p class="async-status" role="status" aria-live="polite">Updating social provider status…</p>' : "") : "");
   return shell(`
     ${pageHeader(
       "Settings",
