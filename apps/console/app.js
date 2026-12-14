@@ -1089,12 +1089,12 @@ function workspaceView() {
   const socialMonitorOnly = state.socialStatus?.monitoring?.monitorOnly === true;
   const role = state.bootstrap?.identity?.role || "read_only";
   const canReply = roleAllows(role, "reply");
-  const correctionPanel = canReply && latestAutoSent ? staticMarkup("intelligence-correction-panel", staticMarkup("intelligence-correction-form", escapeHtml(conversation.id))) : "";
   const canApprove = roleAllows(role, "approve");
   const currentStatus = operations.operational_status || conversation.status || "open";
   const actor = state.bootstrap?.identity?.actor || "Jonathan";
   const assignedToMe = operations.owner_type === "person";
   const isOutreach = conversation.channel === "email" && conversation.workflow?.startsWith("outreach_"); // TODO: replace with explicit conversation.type === "outreach" when backend supports it
+  const correctionPanel = canReply && latestAutoSent && !isOutreach ? staticMarkup("intelligence-correction-panel", escapeHtml(conversation.id)) : "";
   const turn = workspace.outreachReply?.messageId;
   const replyDisabled = (socialThread && socialMonitorOnly) || (isOutreach && !turn);
   const replyStatus = isOutreach && !turn ? staticMarkup("outreach-reply-unavailable") : socialThread && socialMonitorOnly
@@ -1841,8 +1841,10 @@ async function submitIntelligenceCorrection(event) {
   if (submit.disabled) return;
   submit.disabled = true;
   try {
-    await client.recordIntelligenceCorrection(form.dataset.correctionConversation, Object.fromEntries(new FormData(form)));
-    toast("Correction recorded."); form.reset();
+    const id = form.dataset.correctionConversation;
+    const { correction } = await client.recordIntelligenceCorrection(id, Object.fromEntries(new FormData(form)));
+    toast(`Correction recorded for decision ${correction.decisionId}.`);
+    form.reset();
   } catch (error) {
     toast(error.message || "Correction could not be recorded.", "error");
   } finally { submit.disabled = false; }

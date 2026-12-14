@@ -91,15 +91,15 @@
             </div>
           </article>
   </template>
-  <template id="intelligence-correction-form">
-    <form class="intelligence-correction-form" data-correction-conversation="{{0}}">
+  <template id="intelligence-correction-panel">
+<section class="panel detail-card"><header><strong>Operator correction</strong><span>Records a fixed reason against the latest linked AIMS decision.</span></header>
+<form class="intelligence-correction-form" data-correction-conversation="{{0}}">
       <p>Record a correction for the latest linked decision in this conversation.</p>
       <label>Reason<select name="category" required><option value="factual">Factual</option><option value="tone">Tone</option><option value="policy">Policy</option><option value="timing">Timing</option><option value="overreach">Overreach</option><option value="underreach">Underreach</option></select></label>
       <label>Change<select name="correctionType" required><option value="edited">Edited</option><option value="retracted">Retracted</option><option value="overridden">Overridden</option></select></label>
       <button class="button secondary" type="submit">Record correction</button>
-    </form>
+    </form></section>
   </template>
-  <template id="intelligence-correction-panel"><section class="panel detail-card"><header><strong>Operator correction</strong><span>Records the reason category.</span></header>{{0}}</section></template>
   <template id="dashboard-health">
 <div class="dashboard-health" role="status" title="{{0}}">{{1}}
 <span><strong>Channel monitoring</strong><span class="sr-only">{{0}}</span>

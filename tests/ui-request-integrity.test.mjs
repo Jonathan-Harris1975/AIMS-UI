@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8');
 function deferred() { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; }
 function harness(state, client, window = { scrollY: 0 }) {
+  client.intelligenceDecisions ||= async () => ({ enabled: false, decisions: [] });
   const code = app.slice(app.indexOf('let conversationRequest = 0;'), app.indexOf('async function submitContactEdit')) +
     app.slice(app.indexOf('async function loadManualMail()'), app.indexOf('async function selectManualMailbox'));
   const body = 'let queueReturn = null;\n' + code +
