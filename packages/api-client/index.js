@@ -221,9 +221,12 @@ export class AimsCommsClient {
     });
   }
   sendChat(conversationId, message, metadata = {}) {
+    const body = { message, ...metadata };
+    if (!body.sourceDraftId) delete body.sourceDraftId;
+    if (!body.reasonCategory || body.reasonCategory === "unspecified") delete body.reasonCategory;
     return this.request(`/conversations/${encodeURIComponent(conversationId)}/chat`, {
       method: "POST",
-      body: { message, ...metadata },
+      body,
       idempotent: true,
     });
   }

@@ -68,9 +68,12 @@ test("static editor templates preserve fields and permission placeholders", asyn
   assert.match(html, /name="sourceDraftId"/);
   assert.match(html, /Why change the AIMS draft\? \(optional\)/);
   assert.match(html, /id="use-draft"/);
-  assert.match(app, /const override = \{ reasonCategory: form\.elements\.reasonCategory\.value, sourceDraftId: form\.elements\.sourceDraftId\.value \}/);
   assert.match(app, /client\.sendChat\(id, message, override\)/);
-  assert.match(app, /body\.reasonCategory = root\.querySelector\("#reply-form"\)\?\.elements\.reasonCategory\.value/);
+  assert.match(app, /const override = \{\}/);
+  assert.match(app, /if \(sourceDraftId\) override\.sourceDraftId = sourceDraftId/);
+  assert.match(app, /reasonCategory !== "unspecified"/);
+  assert.match(app, /const body = action === "status" \? \{ status: button\.dataset\.socialStatus \|\| "archived" \} : \{\}/);
+  assert.doesNotMatch(app, /body\.reasonCategory = /);
 });
 
 test("Outreach composer keeps a drafted reply pinned to its displayed inbound turn", async () => {
