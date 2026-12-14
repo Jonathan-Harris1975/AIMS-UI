@@ -69,9 +69,8 @@ test("static editor templates preserve fields and permission placeholders", asyn
   assert.match(html, /Why change the AIMS draft\? \(optional\)/);
   assert.match(html, /id="use-draft"/);
   assert.match(app, /client\.sendChat\(id, message, override\)/);
-  assert.match(app, /const override = Object\.fromEntries\(\[\.\.\.data\]\.filter/);
+  assert.match(app, /const override = Object\.fromEntries\(\["sourceDraftId", "reasonCategory"\]\.map\(key => \[key, data\.get\(key\)\]\)\)/);
   assert.match(app, /key === "sourceDraftId" \|\| key === "reasonCategory"/);
-  assert.match(app, /value !== "unspecified"/);
   assert.match(app, /const body = action === "status" \? \{ status: button\.dataset\.socialStatus \|\| "archived" \} : \{\}/);
   assert.doesNotMatch(app, /body\.reasonCategory = /);
 });
