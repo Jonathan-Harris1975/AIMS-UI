@@ -114,6 +114,7 @@ const state = {
   filterDisclosureOpen: false,
   notifications: [],
   workspace: null,
+  intelligenceDecisions: null,
   selectedConversationId: "",
   selectedContactId: "",
   contactProfile: null,
@@ -1089,12 +1090,14 @@ function workspaceView() {
   const socialMonitorOnly = state.socialStatus?.monitoring?.monitorOnly === true;
   const role = state.bootstrap?.identity?.role || "read_only";
   const canReply = roleAllows(role, "reply");
-  const correctionPanel = canReply && latestAutoSent ? staticMarkup("intelligence-correction-panel", staticMarkup("intelligence-correction-form", escapeHtml(conversation.id))) : "";
+  const linkedDecision = state.intelligenceDecisions?.enabled === true && state.intelligenceDecisions.decisions?.[0];
   const canApprove = roleAllows(role, "approve");
   const currentStatus = operations.operational_status || conversation.status || "open";
   const actor = state.bootstrap?.identity?.actor || "Jonathan";
   const assignedToMe = operations.owner_type === "person";
   const isOutreach = conversation.channel === "email" && conversation.workflow?.startsWith("outreach_"); // TODO: replace with explicit conversation.type === "outreach" when backend supports it
+  const correctionPanel = canReply && latestAutoSent && linkedDecision && !isOutreach
+    ? staticMarkup("intelligence-correction-panel", staticMarkup("intelligence-correction-form", escapeHtml(conversation.id))) : "";
   const turn = workspace.outreachReply?.messageId;
   const replyDisabled = (socialThread && socialMonitorOnly) || (isOutreach && !turn);
   const replyStatus = isOutreach && !turn ? staticMarkup("outreach-reply-unavailable") : socialThread && socialMonitorOnly
@@ -1817,13 +1820,18 @@ async function openConversation(conversationId) {
   state.workspaceContextTab = "details";
   state.view = "workspace";
   state.workspace = null;
+  state.intelligenceDecisions = null;
   state.loading = true;
   state.notificationOpen = false;
   render();
   try {
-    const workspace = await client.workspace(conversationId);
+    const [workspace, intelligenceDecisions] = await Promise.all([
+      client.workspace(conversationId),
+      client.intelligenceDecisions(conversationId, { limit: 20 }).catch(() => null),
+    ]);
     if (!current()) return;
     state.workspace = workspace;
+    state.intelligenceDecisions = intelligenceDecisions;
     state.error = null;
   } catch (error) {
     if (current()) toast(error.message || "Conversation could not be loaded.", "error");
