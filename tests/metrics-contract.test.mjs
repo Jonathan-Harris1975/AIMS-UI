@@ -65,7 +65,7 @@ async function analyticsHarness(client) {
   const helper = app.slice(app.indexOf("function staticMarkup("), app.indexOf("function emptyState("));
   const view = app.slice(app.indexOf("function analyticsView()"), app.indexOf("function manualMailView()"));
   const load = app.slice(app.indexOf("async function loadMetrics()"), app.indexOf("async function updateWorkspaceStatus("));
-  const state = { metrics: null, metricsLoading: false, metricsError: null, metricsLoadedAt: null };
+  const state = { metrics: null, intelligenceMetrics: null, metricsLoading: false, metricsError: null, metricsLoadedAt: null };
   const screen = { html: "" };
   const context = {
     state, client, readCommsMetrics, escapeHtml, formatDateTime, titleCase,
@@ -97,6 +97,7 @@ test("real analytics view renders AIMS data and shows loading, stale refresh and
   assert.match(harness.screen.html, /Newsletter confirmation/);
   assert.match(harness.screen.html, /Signup request counters are cumulative/);
   assert.match(harness.screen.html, /Stale/);
+  assert.match(harness.screen.html, /Unavailable/);
   assert.doesNotMatch(harness.screen.html, /Median response|Failure rate/);
   harness.context.client.metrics = async () => { throw new Error("Network unavailable"); };
   await harness.context.loadMetrics();
@@ -107,4 +108,25 @@ test("real analytics view renders AIMS data and shows loading, stale refresh and
   await initial.context.loadMetrics();
   assert.match(initial.screen.html, /Refresh metrics to retry/);
   assert.doesNotMatch(initial.screen.html, /Conversation volume:/);
+});
+
+test("analytics view distinguishes disabled collection and every attribution state", async () => {
+  const active = envelope();
+  active.intelligenceSummary = "pending: 1, observed: 0, expired_no_signal: 0, confounded: 0, missing: 0";
+  const harness = await analyticsHarness({
+    metrics: async () => active,
+  });
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html, /Intelligence · observe-only/);
+  assert.match(harness.screen.html, /pending: 1/);
+  assert.match(harness.screen.html, /observed: 0/);
+  assert.match(harness.screen.html, /expired_no_signal: 0/);
+  assert.match(harness.screen.html, /confounded: 0/);
+  assert.match(harness.screen.html, /missing: 0/);
+  const disabled = envelope();
+  disabled.intelligenceSummary = "Disabled";
+  harness.context.client.metrics = async () => disabled;
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html, /Disabled/);
+  assert.match(harness.screen.html, /Disabled/);
 });
