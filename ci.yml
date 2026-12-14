@@ -19,6 +19,9 @@ jobs:
         with:
           node-version: 24.21.0
           package-manager-cache: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.0.0
+        with:
+          python-version: "3.13"
       - name: Install pinned npm
         run: npm install --global npm@12.1.0
       - name: Verify pinned Node/npm toolchain
