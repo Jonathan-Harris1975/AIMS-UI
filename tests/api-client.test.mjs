@@ -34,6 +34,27 @@ test("manual chat replies carry operator override metadata without changing the 
   assert.deepEqual(JSON.parse(captured.body), { message: "Edited answer", reasonCategory: "tone", sourceDraftId: "drf_123" });
 });
 
+test("sendChat omits override fields that carry no signal", async () => {
+  const cases = [
+    [{}, { message: "hi" }],
+    [{ reasonCategory: "unspecified", sourceDraftId: "" }, { message: "hi" }],
+    [{ sourceDraftId: "" }, { message: "hi" }],
+    [{ reasonCategory: "unspecified" }, { message: "hi" }],
+    [{ sourceDraftId: "drf_123" }, { message: "hi", sourceDraftId: "drf_123" }],
+    [{ reasonCategory: "tone" }, { message: "hi", reasonCategory: "tone" }],
+    [{ sourceDraftId: "drf_123", reasonCategory: "tone" }, { message: "hi", sourceDraftId: "drf_123", reasonCategory: "tone" }],
+  ];
+  for (const [metadata, expected] of cases) {
+    let captured;
+    const client = new AimsCommsClient({ baseUrl: "/console/api", fetchImpl: async (_url, options) => {
+      captured = options;
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+    } });
+    await client.sendChat("cnv-1", "hi", metadata);
+    assert.deepEqual(JSON.parse(captured.body), expected);
+  }
+});
+
 
 test("client never rebinds the supplied fetch implementation", async () => {
   const requiredThis = globalThis;

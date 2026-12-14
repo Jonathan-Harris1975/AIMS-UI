@@ -1301,7 +1301,7 @@ function workspaceView() {
             <div><dt>Next action</dt><dd>${escapeHtml(aiState.next_action || "Not set")}</dd></div>
           </dl>
           ${drafts.length ? `<div class="draft-box"><strong>Latest draft</strong><p>${escapeHtml(drafts[0].body_text || drafts[0].content || "")}</p>
-            ${canReply ? staticMarkup("workspace-draft-button") : ""}</div>` : ""}
+            ${canReply && !replyDisabled ? staticMarkup("workspace-draft-button") : ""}</div>` : ""}
           ${latestAutoSent ? `${staticMarkup("workspace-auto-sent",
           escapeHtml(channelLabel(latestAutoSentDetails.channel || conversation.channel)),
           escapeHtml(autoSentConfidence),
@@ -2259,9 +2259,16 @@ function clearSentDraft(id, form, name, value) {
 }
 
 function draft() {
-  const form = root.querySelector("#reply-form"), draft = state.workspace.workspace.ai.drafts[0];
+  const form = root.querySelector("#reply-form");
+  const draft = state.workspace?.workspace?.ai?.drafts?.[0];
+  if (!draft || !form?.elements.message) return;
+  const next = (draft.body_text || draft.content || "").trim();
+  const now = (form.elements.message.value || "").trim();
+  if (!next || next === now) return;
+  if (!globalThis.confirm?.("Load AI draft? It replaces your current reply.")) return;
   form.elements.message.value = draft.body_text || draft.content || "";
-  form.elements.sourceDraftId.value = draft.id;
+  const sd = form.elements.sourceDraftId;
+  if (sd) sd.value = draft.id ?? "";
   form.elements.message.focus();
 }
 
@@ -2287,7 +2294,11 @@ async function submitReply(event) {
   const data = new FormData(form);
   const message = String(data.get("message") || "").trim();
   if (!message) return;
-  const override = { reasonCategory: form.elements.reasonCategory.value, sourceDraftId: form.elements.sourceDraftId.value };
+  const reasonCategory = form.elements.reasonCategory?.value;
+  const sourceDraftId = form.elements.sourceDraftId?.value;
+  const override = {};
+  if (sourceDraftId) override.sourceDraftId = sourceDraftId;
+  if (reasonCategory && reasonCategory !== "unspecified") override.reasonCategory = reasonCategory;
   const conversation = state.workspace?.workspace?.conversation || {};
   await mutateConversation(async id => {
     let result;
@@ -2382,7 +2393,6 @@ async function pollEmail() {
 async function runSocialAction(button) {
   const action = button.dataset.socialAction;
   const body = action === "status" ? { status: button.dataset.socialStatus || "archived" } : {};
-  body.reasonCategory = root.querySelector("#reply-form")?.elements.reasonCategory.value;
   try {
     await client.socialAction(state.selectedConversationId, action, body);
     toast(action === "read" ? "Provider conversation marked read." : "Provider conversation updated.");
@@ -2392,8 +2402,7 @@ async function runSocialAction(button) {
 
 async function requestSocialModeration(button) {
   const action = button.dataset.socialApproval;
-  const body = { reasonCategory: root.querySelector("#reply-form")?.elements.reasonCategory.value };
-  if (action === "moderate") body.moderationStatus = button.dataset.moderationStatus || "heldForReview";
+  const body = action === "moderate" ? { moderationStatus: button.dataset.moderationStatus || "heldForReview" } : {};
   try {
     await client.requestSocialApproval(state.selectedConversationId, action, body);
     toast(`${titleCase(action)} action sent for approval.`);
