@@ -1089,7 +1089,7 @@ function workspaceView() {
   const socialMonitorOnly = state.socialStatus?.monitoring?.monitorOnly === true;
   const role = state.bootstrap?.identity?.role || "read_only";
   const canReply = roleAllows(role, "reply");
-  const correctionPanel = canReply ? staticMarkup("intelligence-correction-panel", staticMarkup("intelligence-correction-form", escapeHtml(conversation.id))) : "";
+  const correctionPanel = canReply && latestAutoSent ? staticMarkup("intelligence-correction-panel", staticMarkup("intelligence-correction-form", escapeHtml(conversation.id))) : "";
   const canApprove = roleAllows(role, "approve");
   const currentStatus = operations.operational_status || conversation.status || "open";
   const actor = state.bootstrap?.identity?.actor || "Jonathan";
@@ -1842,7 +1842,7 @@ async function submitIntelligenceCorrection(event) {
   submit.disabled = true;
   try {
     await client.recordIntelligenceCorrection(form.dataset.correctionConversation, Object.fromEntries(new FormData(form)));
-    toast("Correction recorded.");
+    toast("Correction recorded."); form.reset();
   } catch (error) {
     toast(error.message || "Correction could not be recorded.", "error");
   } finally { submit.disabled = false; }

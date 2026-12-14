@@ -133,7 +133,7 @@ export class AimsCommsClient {
   metrics(query = {}) { return this.request("/metrics", { query }); }
   recordIntelligenceCorrection(conversationId, correction) {
     return this.request(`/intelligence/conversations/${encodeURIComponent(conversationId)}/corrections`, {
-      method: "POST", body: correction,
+      method: "POST", body: correction, idempotent: true,
     });
   }
   notifications(query = {}) { return this.request("/notifications", { query }); }

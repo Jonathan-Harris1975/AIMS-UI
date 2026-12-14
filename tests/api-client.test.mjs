@@ -245,5 +245,6 @@ test("intelligence correction uses the conversation-scoped AIMS endpoint", async
   assert.equal(result.decisionId, "dec_123");
   assert.equal(captured.url, "/console/api/intelligence/conversations/cnv%2F123/corrections");
   assert.equal(captured.options.method, "POST");
+  assert.ok(captured.options.headers.has("idempotency-key"));
   assert.deepEqual(JSON.parse(captured.options.body), { category: "tone", correctionType: "edited" });
 });
