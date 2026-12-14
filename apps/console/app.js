@@ -1300,7 +1300,8 @@ function workspaceView() {
             <div><dt>Sentiment</dt><dd>${escapeHtml(titleCase(aiState.sentiment || "Unknown"))}</dd></div>
             <div><dt>Next action</dt><dd>${escapeHtml(aiState.next_action || "Not set")}</dd></div>
           </dl>
-          ${drafts.length ? `<div class="draft-box"><strong>Latest draft</strong><p>${escapeHtml(drafts[0].body_text || drafts[0].content || "")}</p></div>` : ""}
+          ${drafts.length ? `<div class="draft-box"><strong>Latest draft</strong><p>${escapeHtml(drafts[0].body_text || drafts[0].content || "")}</p>
+            ${canReply ? staticMarkup("workspace-draft-button") : ""}</div>` : ""}
           ${latestAutoSent ? `${staticMarkup("workspace-auto-sent",
           escapeHtml(channelLabel(latestAutoSentDetails.channel || conversation.channel)),
           escapeHtml(autoSentConfidence),
@@ -1499,7 +1500,7 @@ function render() {
   const sameEntity = sameView && renderedEntity === entity;
   // An open composer is a live form. Never replace its DOM for a background render.
   if (sameView && state.view === "mail" && root.querySelector("#manual-mail-dialog")?.open) return;
-  const drafts = sameEntity ? [...root.querySelectorAll("#reply-form textarea, #reply-form select, #note-form textarea, #contact-edit-form input")]
+  const drafts = sameEntity ? [...root.querySelectorAll("#reply-form textarea, #reply-form select, #reply-form input, #note-form textarea, #contact-edit-form input")]
     .map(control => ({ form: control.form?.id, name: control.name, value: control.value })) : [];
   // Only a non-empty draft belongs to the previously displayed inbound turn.
   const pinnedTurn = drafts.some(draft => draft.form === "reply-form" && draft.name === "message" && draft.value.trim())
@@ -1760,6 +1761,7 @@ function bindThemedSelects() {
     });
   });
   root.onclick = (event) => {
+    if (event.target.closest?.("#use-draft")) draft();
     if (!event.target.closest?.("[data-themed-select]")) closeAll();
   };
 }
@@ -2256,6 +2258,13 @@ function clearSentDraft(id, form, name, value) {
   if (control?.value.trim() === value) control.value = "";
 }
 
+function draft() {
+  const form = root.querySelector("#reply-form"), draft = state.workspace.workspace.ai.drafts[0];
+  form.elements.message.value = draft.body_text || draft.content || "";
+  form.elements.sourceDraftId.value = draft.id;
+  form.elements.message.focus();
+}
+
 async function submitNote(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -2278,20 +2287,24 @@ async function submitReply(event) {
   const data = new FormData(form);
   const message = String(data.get("message") || "").trim();
   if (!message) return;
+  const override = { reasonCategory: form.elements.reasonCategory.value, sourceDraftId: form.elements.sourceDraftId.value };
   const conversation = state.workspace?.workspace?.conversation || {};
   await mutateConversation(async id => {
     let result;
-    if (conversation.channel === "chat") await client.sendChat(id, message);
+    if (conversation.channel === "chat") await client.sendChat(id, message, override);
     else if (conversation.channel === "email") {
       const outreachReplyMessageId = data.get("outreachReplyMessageId");
-      const emailPayload = { message, bodyText: message };
+      const emailPayload = { message, bodyText: message, ...override };
       if (outreachReplyMessageId) emailPayload.outreachReplyMessageId = outreachReplyMessageId;
       result = await client.sendEmail(id, emailPayload);
     }
     else if (isSocialChannel(conversation.channel)) {
-      await client.socialAction(id, "reply", { message, ...(data.get("replyMode") === "private" ? { private: true } : {}) });
+      await client.socialAction(id, "reply", { message, ...override,
+        ...(data.get("replyMode") === "private" ? { private: true } : {}) });
     } else throw new AimsApiError("This channel does not expose a direct reply action.", { status: 409, code: "ui_reply_unsupported" });
     clearSentDraft(id, form, "message", message);
+    form.elements.sourceDraftId.value = "";
+    form.elements.reasonCategory.value = "unspecified";
     if (currentConversation(id)) {
       const request = conversationRequest;
       try {
@@ -2369,6 +2382,7 @@ async function pollEmail() {
 async function runSocialAction(button) {
   const action = button.dataset.socialAction;
   const body = action === "status" ? { status: button.dataset.socialStatus || "archived" } : {};
+  body.reasonCategory = root.querySelector("#reply-form")?.elements.reasonCategory.value;
   try {
     await client.socialAction(state.selectedConversationId, action, body);
     toast(action === "read" ? "Provider conversation marked read." : "Provider conversation updated.");
@@ -2378,7 +2392,8 @@ async function runSocialAction(button) {
 
 async function requestSocialModeration(button) {
   const action = button.dataset.socialApproval;
-  const body = action === "moderate" ? { moderationStatus: button.dataset.moderationStatus || "heldForReview" } : {};
+  const body = { reasonCategory: root.querySelector("#reply-form")?.elements.reasonCategory.value };
+  if (action === "moderate") body.moderationStatus = button.dataset.moderationStatus || "heldForReview";
   try {
     await client.requestSocialApproval(state.selectedConversationId, action, body);
     toast(`${titleCase(action)} action sent for approval.`);

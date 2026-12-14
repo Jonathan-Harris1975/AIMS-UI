@@ -24,6 +24,16 @@ test("client adds one idempotency key to mutations", async () => {
   assert.equal(captured.method, "PATCH");
 });
 
+test("manual chat replies carry operator override metadata without changing the message field", async () => {
+  let captured;
+  const client = new AimsCommsClient({ baseUrl: "/console/api", fetchImpl: async (_url, options) => {
+    captured = options;
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+  } });
+  await client.sendChat("cnv-1", "Edited answer", { reasonCategory: "tone", sourceDraftId: "drf_123" });
+  assert.deepEqual(JSON.parse(captured.body), { message: "Edited answer", reasonCategory: "tone", sourceDraftId: "drf_123" });
+});
+
 
 test("client never rebinds the supplied fetch implementation", async () => {
   const requiredThis = globalThis;

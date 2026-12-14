@@ -21,6 +21,7 @@ The Worker is deployed on Cloudflare with static assets bound as `ASSETS`. The s
 - Facebook and Instagram DMs grouped together; Facebook, Instagram and YouTube comments grouped separately.
 - Filters for status, channel, priority, owner, tag, overdue and AI state.
 - Conversation thread, contact context, AI context, notes, assignment, reply and takeover controls.
+- AI drafts can be loaded into the reply composer for editing. A fixed, optional reason category accompanies operator sends; message text stays out of the learning ledger.
 - Approval, quarantine, workflow, analytics, notification and settings surfaces.
 - Social capability/status display, webhook reconciliation and controlled polling.
 - Outreach operations console with separate Guest Article and Book Feature delivery ledgers, shared safety controls and controlled-test validation.
