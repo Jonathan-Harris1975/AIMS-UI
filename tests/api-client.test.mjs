@@ -10,6 +10,22 @@ test("makeUrl retains an absolute API base", () => {
   assert.equal(makeUrl("https://example.test/api", "/queue", { channel: "chat" }), "https://example.test/api/queue?channel=chat");
 });
 
+test("metrics expose the compatible AIMS intelligence summary", async () => {
+  let captured;
+  const client = new AimsCommsClient({
+    baseUrl: "https://example.test/comms-hub",
+    fetchImpl: async (url, options) => {
+      captured = { url, options };
+      return new Response(JSON.stringify({ ok: true, metrics: {}, intelligenceSummary: "Disabled" }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  const result = await client.metrics({ from: "2026-12-01", to: "2026-12-14" });
+  assert.equal(result.intelligenceSummary, "Disabled");
+  assert.equal(captured.url, "https://example.test/comms-hub/metrics?from=2026-12-01&to=2026-12-14");
+});
+
 test("client adds one idempotency key to mutations", async () => {
   let captured;
   const client = new AimsCommsClient({

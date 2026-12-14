@@ -913,7 +913,7 @@ function analyticsView() {
   const metrics = state.metrics;
   const header = pageHeader(
     "Analytics",
-    "Track response, resolution, automation and failure signals at a glance.",
+    "Response, resolution, automation and failures",
     `<button class="button secondary" data-action="load-metrics" ${state.metricsLoading ? "disabled" : ""}>Refresh metrics</button>`,
   );
   const notice = state.metricsLoading
@@ -929,23 +929,24 @@ function analyticsView() {
     <p>Reporting window: ${escapeHtml(formatDateTime(metrics.period?.from))} – ${escapeHtml(formatDateTime(metrics.period?.to))}.
       Loaded ${escapeHtml(formatDateTime(state.metricsLoadedAt))}.</p>
     <div class="metric-grid">
-      ${summaryCard("Conversation volume", metrics.conversations, "Selected reporting window", "blue")}
+      ${summaryCard("Conversation volume", metrics.conversations, "Window", "blue")}
       ${summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan")}
-      ${summaryCard("Resolved conversations", metrics.resolved, "Created in this reporting window", "green")}
-      ${summaryCard("Quarantine events", metrics.failureCount, "Events recorded in this reporting window", "red")}
-      ${summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Current conversation outcomes in the decision cohort", "green")}
-      ${summaryCard("Held for review", metrics.held ?? "–", "Pending/undecided conversations excluded", "blue")}
+      ${summaryCard("Resolved conversations", metrics.resolved, "Created this window", "green")}
+      ${summaryCard("Quarantine events", metrics.failureCount, "This window", "red")}
+      ${summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green")}
+      ${summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue")}
     </div>
     <section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Volume by channel</strong><span>Reporting window share</span></div></header>
+      <header class="panel-header"><div><strong>Volume by channel</strong><span>Window share</span></div></header>
       <div class="analytics-bars">${metrics.channels.map(({ channel, count }) => `<div>
         <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
       </div>`).join("") || '<p>No conversations in this reporting window.</p>'}</div>
     </section>
     <section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Autonomous and review outcomes</strong><span>One outcome per conversation; excludes duplicate retries.</span></div></header>
+      <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
       ${countList(metrics.autonomy, (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`)}
     </section>
+    ${staticMarkup("intel", escapeHtml(state.intel || "Unavailable"))}
     <section class="panel analytics-panel">
       ${staticMarkup("newsletter-header")}
       ${countList(metrics.newsletter, (row) => titleCase(row.outcome))}
@@ -955,7 +956,7 @@ function analyticsView() {
         : '<p>Request counters unavailable.</p>'}
     </section>
     <section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Worker health</strong><span>Latest heartbeat snapshot, outside the reporting window.</span></div></header>
+      <header class="panel-header"><div><strong>Worker health</strong><span>Latest heartbeat (not windowed).</span></div></header>
       <p>${escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown"))} · Checked ${escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt))}</p>
       <ul>${(metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}):
         ${escapeHtml(titleCase(worker.status))}</li>`).join("")}</ul>
@@ -2179,7 +2180,9 @@ async function loadMetrics() {
   state.view = "analytics";
   render();
   try {
-    state.metrics = readCommsMetrics(await client.metrics());
+    const metricsResult = await client.metrics();
+    state.metrics = readCommsMetrics(metricsResult);
+    state.intel = metricsResult.intelligenceSummary;
     state.metricsLoadedAt = new Date().toISOString();
   } catch (error) {
     state.metricsError = error.message || "Metrics could not be loaded.";
