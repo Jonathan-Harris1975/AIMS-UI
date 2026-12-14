@@ -2290,11 +2290,8 @@ async function submitReply(event) {
   const data = new FormData(form);
   const message = String(data.get("message") || "").trim();
   if (!message) return;
-  const reasonCategory = form.elements.reasonCategory?.value;
-  const sourceDraftId = form.elements.sourceDraftId?.value;
-  const override = {};
-  if (sourceDraftId) override.sourceDraftId = sourceDraftId;
-  if (reasonCategory && reasonCategory !== "unspecified") override.reasonCategory = reasonCategory;
+  const override = Object.fromEntries([...data].filter(([key, value]) =>
+    (key === "sourceDraftId" || key === "reasonCategory" && value !== "unspecified") && value));
   const conversation = state.workspace?.workspace?.conversation || {};
   await mutateConversation(async id => {
     let result;
