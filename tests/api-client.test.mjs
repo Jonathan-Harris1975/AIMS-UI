@@ -248,3 +248,14 @@ test("intelligence correction uses the conversation-scoped AIMS endpoint", async
   assert.ok(captured.options.headers.has("idempotency-key"));
   assert.deepEqual(JSON.parse(captured.options.body), { category: "tone", correctionType: "edited" });
 });
+
+test("intelligence decision lookup sends a bounded conversation-scoped request", async () => {
+  let captured;
+  const client = new AimsCommsClient({ baseUrl: "/console/api", fetchImpl: async (url) => {
+    captured = url;
+    return new Response(JSON.stringify({ ok: true, enabled: false, decisions: [] }), { status: 200, headers: { "content-type": "application/json" } });
+  } });
+  const result = await client.intelligenceDecisions("cnv/123", { limit: 20 });
+  assert.deepEqual(result, { ok: true, enabled: false, decisions: [] });
+  assert.equal(captured, "/console/api/intelligence/conversations/cnv%2F123/decisions?limit=20");
+});
