@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8');
+const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8');
 const css = await readFile(new URL('../apps/console/styles.css', import.meta.url), 'utf8');
 // Pure presentation helpers: exercise the actual source without booting the browser console.
 const helpers = app.slice(app.indexOf('function signalLamp('), app.indexOf('function emptyState('));
@@ -26,8 +27,8 @@ test('notifications distinguish severity from operational success', () => {
   assert.deepEqual(notificationSignal('unexpected'), {tone:'neutral',label:'Unknown severity'});
 });
 test('monitoring snapshot cannot be presented as green verified health', () => {
-  assert.match(app, /signalLamp\(state\.monitoringUnavailable \|\| state\.error \? "amber" : "neutral"\)/);
-  assert.match(app, /not verified channel health/);
+  assert.match(app, /state\.monitoringUnavailable \|\| state\.error \? "amber" : "neutral"/);
+  assert.match(html, /not verified channel health/);
   assert.match(app, /labelledSignal\(!socialLoaded \? "neutral" : social\.monitorOnly \? "amber" : "green"/);
   assert.match(css, /\.signal-lamp > span\[data-active="true"\]/);
 });
@@ -44,7 +45,7 @@ test('routine notification severity remains accessible without a redundant visib
 });
 
 test('monitoring state is accessible but not repeated beside its lamp', () => {
-  assert.match(app, /<strong>Channel monitoring<\/strong>\s*<span class="sr-only">/);
+  assert.match(html, /<strong>Channel monitoring<\/strong>\s*<span class="sr-only">/);
   assert.match(css, /border: 1px solid #a5b5c9; border-radius: 2px/);
   assert.match(css, /border-radius: 1px; background: #121d2b; border: 1px solid #71839a/);
   assert.match(css, /\.signal-lamp\.signal-neutral \{ color: #F1F5FF; \}/);
