@@ -65,6 +65,12 @@ test("static editor templates preserve fields and permission placeholders", asyn
   assert.match(app, /canEdit \? "" : "disabled"/);
   assert.match(app, /const replyDisabled = \(socialThread && socialMonitorOnly\) \|\| \(isOutreach && !turn\)/);
   assert.match(app, /staticMarkup\("reply-composer", replyDisabled \? "disabled" : ""/);
+  assert.match(html, /name="sourceDraftId"/);
+  assert.match(html, /Why change the AIMS draft\? \(optional\)/);
+  assert.match(html, /id="use-draft"/);
+  assert.match(app, /const override = \{ reasonCategory: form\.elements\.reasonCategory\.value, sourceDraftId: form\.elements\.sourceDraftId\.value \}/);
+  assert.match(app, /client\.sendChat\(id, message, override\)/);
+  assert.match(app, /body\.reasonCategory = root\.querySelector\("#reply-form"\)\?\.elements\.reasonCategory\.value/);
 });
 
 test("Outreach composer keeps a drafted reply pinned to its displayed inbound turn", async () => {

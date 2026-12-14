@@ -220,10 +220,10 @@ export class AimsCommsClient {
       idempotent: true,
     });
   }
-  sendChat(conversationId, message) {
+  sendChat(conversationId, message, metadata = {}) {
     return this.request(`/conversations/${encodeURIComponent(conversationId)}/chat`, {
       method: "POST",
-      body: { message },
+      body: { message, ...metadata },
       idempotent: true,
     });
   }

@@ -301,10 +301,24 @@
   </template>
   <template id="outreach-reply-unavailable">No authorised Outreach reply.</template>
   <template id="outreach-reply-pin"><input type="hidden" id="outreach-reply-turn" name="outreachReplyMessageId" value="{{0}}"></template>
+  <template id="workspace-draft-button"><button class="button secondary compact" type="button" id="use-draft">Use AI draft</button></template>
   <template id="reply-composer">
           <form id="reply-form" class="reply-composer">
             <textarea name="message" rows="3" maxlength="20000" placeholder="Write an operator reply…"
               aria-label="Operator reply" required data-slot-0=""></textarea>
+            <input type="hidden" name="sourceDraftId" value="">
+            <label class="reply-mode"><span>Why change the AIMS draft? (optional)</span>
+              <select name="reasonCategory" aria-label="Reason for changing an AIMS draft">
+                <option value="unspecified">Not an override / not sure</option>
+                <option value="factual">Factual correction</option>
+                <option value="tone">Tone</option>
+                <option value="policy">Policy</option>
+                <option value="timing">Timing</option>
+                <option value="over_reach">AIMS over-reached</option>
+                <option value="under_reach">AIMS under-reached</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
             {{1}}
             <div>
               <span>{{2}}</span>
