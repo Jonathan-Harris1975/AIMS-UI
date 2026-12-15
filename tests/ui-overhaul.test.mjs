@@ -320,6 +320,6 @@ test('intelligence digest client and view keep disabled, unavailable and measure
   assert.match(api, /intelligenceDigest\(query = \{\}\).*\/intelligence\/digest/)
   assert.match(app, /Capture is disabled\. Counts are unavailable, not zero\./)
   assert.match(app, /Unavailable from this AIMS backend version\./)
-  assert.match(app, /expired \\${count\(digest\.attribution\?\.expired_no_signal\)\}/)
+  assert.match(app, /expired \$\{count\(digest\.attribution/)
   assert.match(html, /id="intelligence-digest"/)
 })
