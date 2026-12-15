@@ -889,11 +889,12 @@ function analyticsView() {
   const digest = state.intelligenceDigest;
   const digestMessage = state.intelligenceDigestError ? escapeHtml(state.intelligenceDigestError)
     : staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable" : `digest-${!digest ? "not-loaded" : digest.enabled ? "observe-only" : "disabled"}`);
+  const digestTemplate = digest?.enabled ? "intelligence-digest" : "intelligence-digest-empty";
   const digestValues = digest?.enabled ? [
     digest.handled?.total, digest.outcomes?.total, digest.attribution?.pending, digest.attribution?.observed,
     digest.attribution?.expired_no_signal, digest.attribution?.confounded, digest.attribution?.missing,
     digest.corrections?.total, digest.learnedChanges?.state, digest.cost?.state,
-  ].map((v, i) => i > 7 ? escapeHtml(v || "Unavailable") : Number.isSafeInteger(v) && v >= 0 ? v : "Unavailable") : Array(10).fill("Unavailable");
+  ].map((v, i) => i > 7 ? escapeHtml(v || "Unavailable") : Number.isSafeInteger(v) && v >= 0 ? v : "Unavailable") : [];
   const header = pageHeader(
     "Analytics",
     "Response, resolution, automation and failures",
@@ -923,7 +924,7 @@ function analyticsView() {
     </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
     ${staticMarkup("analytics-autonomy", countList(metrics.autonomy,
       (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`))}
-    ${staticMarkup("intelligence-digest", digestMessage, ...digestValues)}
+    ${staticMarkup(digestTemplate, digestMessage, ...digestValues)}
     ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
       countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
       metrics.newsletterRequests
