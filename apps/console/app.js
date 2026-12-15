@@ -571,37 +571,27 @@ function queueTable(rows = queueRows(), limit = 50, compact = false) {
       <table class="queue-table ${compact ? "queue-table-compact" : ""}">
 ${staticMarkup("queue-table-head")}
         <tbody>
-          ${visible.map((row) => `
-            <tr data-conversation-id="${escapeHtml(row.id)}" tabindex="0" aria-label="Open conversation with ${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}">
-              <td><div class="conversation-cell">
-                <div class="channel-avatar channel-${escapeHtml(row.channel)}">
-                  ${escapeHtml(channelLabel(row.channel).charAt(0))}
-                </div>
-                <div>
-                  <strong>${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}</strong>
-                  <span>${escapeHtml(row.subject || row.summary_text || "Conversation")}</span>
-                  <small>${escapeHtml(row.summary_text || "")}${row.last_auto_sent_at
-                    ? ` · Sent automatically ${escapeHtml(formatRelativeTime(row.last_auto_sent_at))}`
-                    : ""}</small>
-                </div>
-              </div></td>
-              <td><span class="channel-label channel-label-${escapeHtml(row.channel)}">${escapeHtml(channelLabel(row.channel))}</span></td>
-              <td>${interactionLabel(row) === channelLabel(row.channel) ? "—"
-                : `<span class="interaction-label">${escapeHtml(interactionLabel(row))}</span>`}</td>
-              <td>${priorityPill(row.priority_label)}</td>
-              <td>${statusPill(row.operational_status)}</td>
-              <td><span class="age ${row.response_overdue ? "overdue" : ""}">${escapeHtml(secondsToAge(row.age_seconds))}</span></td>
-              <td><span class="owner">${row.owner_type === "person"
-                ? `<i>H</i>Human assigned`
-                : row.owner_type === "automation"
-                  ? `<i>A</i>Automated`
-                  : row.owner_id
-                    ? `<i>${escapeHtml(row.owner_id.charAt(0).toUpperCase())}</i>Assigned`
-                    : "Unassigned"}</span></td>
-              <td><span class="ai-state risk-${escapeHtml(row.risk_level || "unknown")}">${escapeHtml(titleCase(row.intent || "Unanalysed"))}</span></td>
-              <td><button class="row-arrow" data-conversation-id="${escapeHtml(row.id)}" aria-label="Open conversation">${icons.arrow}</button></td>
-            </tr>
-          `).join("")}
+          ${visible.map((row) => staticMarkup("queue-table-row",
+            escapeHtml(row.id),
+            escapeHtml(row.display_name || row.primary_email || "Unknown contact"),
+            escapeHtml(row.channel),
+            escapeHtml(channelLabel(row.channel).charAt(0)),
+            escapeHtml(row.subject || row.summary_text || "Conversation"),
+            escapeHtml(row.summary_text || ""),
+            row.last_auto_sent_at ? ` · Sent automatically ${escapeHtml(formatRelativeTime(row.last_auto_sent_at))}` : "",
+            escapeHtml(channelLabel(row.channel)),
+            interactionLabel(row) === channelLabel(row.channel) ? "—" : `<span class="interaction-label">${escapeHtml(interactionLabel(row))}</span>`,
+            priorityPill(row.priority_label),
+            statusPill(row.operational_status),
+            row.response_overdue ? "overdue" : "",
+            escapeHtml(secondsToAge(row.age_seconds)),
+            row.owner_type === "person" ? "<i>H</i>Human assigned"
+              : row.owner_type === "automation" ? "<i>A</i>Automated"
+                : row.owner_id ? `<i>${escapeHtml(row.owner_id.charAt(0).toUpperCase())}</i>Assigned` : "Unassigned",
+            escapeHtml(row.risk_level || "unknown"),
+            escapeHtml(titleCase(row.intent || "Unanalysed")),
+            icons.arrow,
+          )).join("")}
         </tbody>
       </table>
       <div class="queue-cards" aria-label="Conversations">
