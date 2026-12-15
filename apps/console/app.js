@@ -134,6 +134,8 @@ const state = {
   metricsLoading: false,
   metricsError: null,
   metricsLoadedAt: null,
+  intelligenceDigest: null,
+  intelligenceDigestUnavailable: false,
   socialStatus: null,
   providerHealth: null,
   monitoringUnavailable: false,
@@ -882,6 +884,24 @@ function quarantineView() {
   `);
 }
 
+function intelligenceDigestMarkup() {
+  const digest = state.intelligenceDigest;
+  if (state.intelligenceDigestUnavailable) return staticMarkup("intelligence-digest", "<p>Unavailable from this AIMS backend version.</p>");
+  if (!digest) return staticMarkup("intelligence-digest", "<p>Digest has not been loaded.</p>");
+  if (digest.enabled !== true) return staticMarkup("intelligence-digest", "<p>Capture is disabled. Counts are unavailable, not zero.</p>");
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : "Unavailable";
+  const attribution = digest.attribution || {};
+  return staticMarkup("intelligence-digest", `<p>Observe-only · ${escapeHtml(digest.collection || "unknown")} capture</p>
+    <ul><li>Handled decisions: <strong>${count(digest.handled?.total)}</strong></li>
+    <li>Outcomes: <strong>${count(digest.outcomes?.total)}</strong></li>
+    <li>Attribution: pending ${count(attribution.pending)}, observed ${count(attribution.observed)},
+      expired without signal ${count(attribution.expired_no_signal)}, confounded ${count(attribution.confounded)},
+      missing ${count(attribution.missing)}</li>
+    <li>Operator corrections: <strong>${count(digest.corrections?.total)}</strong></li>
+    <li>Learned changes: ${escapeHtml(digest.learnedChanges?.state || "Unavailable")}</li>
+    <li>Cost: ${escapeHtml(digest.cost?.state || "Unavailable")}</li></ul>`);
+}
+
 function analyticsView() {
   const metrics = state.metrics;
   const header = pageHeader(
@@ -919,6 +939,7 @@ function analyticsView() {
       <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
       ${countList(metrics.autonomy, (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`)}
     </section>
+    ${intelligenceDigestMarkup()}
     ${staticMarkup("intel", escapeHtml(state.intel || "Unavailable"))}
     <section class="panel analytics-panel">
       ${staticMarkup("newsletter-header")}
@@ -2165,6 +2186,14 @@ async function loadMetrics() {
     const metricsResult = await client.metrics();
     state.metrics = readCommsMetrics(metricsResult);
     state.intel = metricsResult.intelligenceSummary;
+    state.intelligenceDigestUnavailable = false;
+    try {
+      const digestResult = await client.intelligenceDigest();
+      state.intelligenceDigest = digestResult.digest;
+    } catch {
+      state.intelligenceDigest = null;
+      state.intelligenceDigestUnavailable = true;
+    }
     state.metricsLoadedAt = new Date().toISOString();
   } catch (error) {
     state.metricsError = error.message || "Metrics could not be loaded.";
