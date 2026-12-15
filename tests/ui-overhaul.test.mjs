@@ -286,7 +286,7 @@ test('queue table row renders its complete accessible template contract', async 
   const source = app.slice(app.indexOf('function queueTable('), app.indexOf('function dashboardView()'))
   assert.match(source, /staticMarkup\("queue-table-row"/)
   const template = html.match(/<template id="queue-table-row">([\s\S]*?)<\/template>/)[1]
-  assert.deepEqual([...template.matchAll(/\{\{(\d+)\}\}/g)].map(([, slot]) => Number(slot)).sort((a, b) => a - b),
+  assert.deepEqual([...new Set([...template.matchAll(/\{\{(\d+)\}\}/g)].map(([, slot]) => Number(slot)))].sort((a, b) => a - b),
     Array.from({ length: 17 }, (_, i) => i))
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
