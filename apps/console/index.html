@@ -517,5 +517,21 @@
   </template>
   <template id="settings-display"><section class="panel settings-card"><h3>Display</h3>
 <label><input type="checkbox" data-density-toggle {{0}}> Comfortable spacing</label></section></template>
+    <template id="queue-card">
+<button type="button" class="queue-card" data-conversation-id="{{0}}">
+  <span class="queue-card-head">
+    <span class="channel-avatar channel-{{1}}">{{2}}</span>
+    <span class="queue-card-title"><strong>{{3}}</strong><span>{{4}}</span></span>
+    <span class="queue-card-lamps"><span>Priority</span>{{5}}<span>Status</span>{{6}}</span>
+  </span>
+  <span class="queue-card-tags"><span class="channel-label channel-label-{{1}}">{{7}}</span>
+    {{8}}{{9}}</span>
+  <span class="queue-card-meta">
+    <span><b>Response</b>{{10}}{{11}}</span>
+    <span><b>Owner</b>{{12}}</span>
+    <span><b>AI</b>{{13}}</span>
+  </span>
+</button>
+  </template>
   </body>
 </html>
