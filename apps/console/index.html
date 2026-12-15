@@ -550,7 +550,8 @@
       <header class="panel-header"><div><strong>Volume by channel</strong><span>Window share</span></div></header>
       <div class="analytics-bars">{{0}}</div>
     </section></template>
-    <template id="queue-card">
+    <template id="queue-table-head"><thead><tr><th>Conversation</th><th>Channel</th><th>Type</th><th>Priority</th><th>Status</th><th>Age</th><th>Owner</th><th>AI</th><th><span class="sr-only">Open</span></th></tr></thead></template>
+  <template id="queue-card">
 <button type="button" class="queue-card" data-conversation-id="{{0}}">
   <span class="queue-card-head">
     <span class="channel-avatar channel-{{1}}">{{2}}</span>
