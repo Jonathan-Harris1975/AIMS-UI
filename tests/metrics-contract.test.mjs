@@ -123,6 +123,17 @@ test("analytics view distinguishes disabled collection and every attribution sta
       handled: { total: 1 }, outcomes: { total: 0 },
       attribution: { pending: 1, observed: 0, expired_no_signal: 0, confounded: 0, missing: 0 },
       corrections: { total: 0 }, learnedChanges: { state: "not_active" }, cost: { state: "not_recorded" },
+    }, selfModel: {
+      mode: "reporting_only",
+      competence: { proven: 0, insufficientData: 1, degraded: 0 },
+      workers: { overall: "healthy" },
+      capabilities: { capabilities: [{ configured: true }] },
+      attribution: { available: true },
+    }, reflectionReport: {
+      generatedAt: "2026-12-15T06:00:00.000Z",
+      scorecard: { passed: 7, total: 7 },
+      competence: { insufficientData: 1 },
+      operatorCorrections: 0,
     } }),
   });
   await harness.context.loadMetrics();
@@ -132,6 +143,9 @@ test("analytics view distinguishes disabled collection and every attribution sta
   assert.match(harness.screen.html, /Expired without signal: 0/);
   assert.match(harness.screen.html, /Confounded: 0/);
   assert.match(harness.screen.html, /Missing: 0/);
+  assert.match(harness.screen.html, /Configured capabilities · 1/);
+  assert.match(harness.screen.html, /Attribution capture: Available/);
+  assert.match(harness.screen.html, /Safety replay: 7 \/ 7 passed/);
   const disabled = envelope();
   harness.context.client.metrics = async () => disabled;
   harness.context.client.intelligenceDigest = async () => ({ digest: { enabled: false } });
