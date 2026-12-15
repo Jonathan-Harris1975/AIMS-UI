@@ -328,7 +328,11 @@
   <template id="newsletter-note">
       <p>Signup request counters are cumulative for the backend state file, outside this reporting window.</p>
   </template>
-  <template id="intel"><section class="panel"><strong>Intelligence · observe-only</strong><p>{{0}}</p><ul>{{1}}</ul></section></template>
+  <template id="intel"><section class="panel"><strong>Intelligence · observe-only</strong><p>{{0}}</p><ul>
+      <li>Handled: {{1}}</li><li>Outcomes: {{2}}</li><li>Pending: {{3}}</li><li>Observed: {{4}}</li>
+      <li>Expired without signal: {{5}}</li><li>Confounded: {{6}}</li><li>Missing: {{7}}</li>
+      <li>Corrections: {{8}}</li><li>Learning: {{9}}</li><li>Cost: {{10}}</li>
+    </ul></section></template>
   <template id="outreach-reply-unavailable">No authorised Outreach reply.</template>
   <template id="outreach-reply-pin"><input type="hidden" id="outreach-reply-turn" name="outreachReplyMessageId" value="{{0}}"></template>
   <template id="workspace-draft-button"><button class="button secondary compact" type="button" id="use-draft">Use AI draft</button></template>
@@ -520,6 +524,10 @@
     <template id="intelligence-digest"><section class="panel analytics-panel">
       <header class="panel-header"><div><strong>Intelligence digest</strong><span>Seven-day observe-only summary</span></div></header>
       <p>{{0}}</p>
+    </section></template>
+    <template id="worker-health"><section class="panel analytics-panel">
+      <header class="panel-header"><div><strong>Worker health</strong><span>Latest heartbeat (not windowed).</span></div></header>
+      <p>{{0}} · Checked {{1}}</p><ul>{{2}}</ul>
     </section></template>
     <template id="analytics-volume"><section class="panel analytics-panel">
       <header class="panel-header"><div><strong>Volume by channel</strong><span>Window share</span></div></header>
