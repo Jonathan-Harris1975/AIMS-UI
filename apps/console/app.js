@@ -911,8 +911,8 @@ function analyticsView() {
       : '<p>No recorded outcomes in this reporting window.</p>';
   return shell(`
     ${header}${notice}
-    <p>Reporting window: ${escapeHtml(formatDateTime(metrics.period?.from))} – ${escapeHtml(formatDateTime(metrics.period?.to))}.
-      Loaded ${escapeHtml(formatDateTime(state.metricsLoadedAt))}.</p>
+    ${staticMarkup("analytics-period", escapeHtml(formatDateTime(metrics.period?.from)),
+      escapeHtml(formatDateTime(metrics.period?.to)), escapeHtml(formatDateTime(state.metricsLoadedAt)))}
     ${staticMarkup("metric-grid",
       summaryCard("Conversation volume", metrics.conversations, "Window", "blue"),
       summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan"),
@@ -923,10 +923,8 @@ function analyticsView() {
     ${staticMarkup("analytics-volume", metrics.channels.map(({ channel, count }) => `<div>
       <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
     </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
-    <section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
-      ${countList(metrics.autonomy, (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`)}
-    </section>
+    ${staticMarkup("analytics-autonomy", countList(metrics.autonomy,
+      (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`))}
     ${staticMarkup("intelligence-digest", escapeHtml(digestMessage), ...digestValues)}
     <section class="panel analytics-panel">
       ${staticMarkup("newsletter-header")}
