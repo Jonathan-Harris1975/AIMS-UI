@@ -888,9 +888,8 @@ function quarantineView() {
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
-  const digestMessage = state.intelligenceDigestUnavailable ? staticMarkup("digest-unavailable")
-    : state.intelligenceDigestError || (!digest ? staticMarkup("digest-not-loaded")
-      : staticMarkup(digest.enabled ? "digest-observe-only" : "digest-disabled"));
+  const digestMessage = state.intelligenceDigestError || staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable"
+    : !digest ? "digest-not-loaded" : digest.enabled ? "digest-observe-only" : "digest-disabled");
   const digestValues = digest?.enabled ? [
     digest.handled?.total, digest.outcomes?.total, digest.attribution?.pending, digest.attribution?.observed,
     digest.attribution?.expired_no_signal, digest.attribution?.confounded, digest.attribution?.missing,
@@ -904,7 +903,7 @@ function analyticsView() {
   const notice = state.metricsLoading
     ? `<p role="status">Loading metrics…</p>`
     : state.metricsError ? `<p role="alert">${escapeHtml(state.metricsError)} ${metrics ? "Previous results are shown below." : "Select Refresh metrics to retry."}</p>` : "";
-  if (!metrics) return shell(`${header}<section class="panel">${notice || '<p>Metrics have not been loaded.</p>'}</section>`);
+  if (!metrics) return shell(`${header}${notice || staticMarkup("analytics-not-loaded")}`);
   const maximum = Math.max(1, ...metrics.channels.map((row) => row.count));
   const countList = (rows, label) => rows === null ? '<p>Not available from this backend version.</p>'
     : rows.length ? `<ul>${rows.map((row) => `<li>${escapeHtml(label(row))}: <strong>${row.count}</strong></li>`).join("")}</ul>`
