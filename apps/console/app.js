@@ -887,10 +887,8 @@ function quarantineView() {
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
-  const digestMessage = state.intelligenceDigestError
-    ? escapeHtml(state.intelligenceDigestError)
-    : staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable"
-      : !digest ? "digest-not-loaded" : digest.enabled ? "digest-observe-only" : "digest-disabled");
+  const digestMessage = state.intelligenceDigestError ? escapeHtml(state.intelligenceDigestError)
+    : staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable" : `digest-${!digest ? "not-loaded" : digest.enabled ? "observe-only" : "disabled"}`);
   const digestValues = digest?.enabled ? [
     digest.handled?.total, digest.outcomes?.total, digest.attribution?.pending, digest.attribution?.observed,
     digest.attribution?.expired_no_signal, digest.attribution?.confounded, digest.attribution?.missing,
