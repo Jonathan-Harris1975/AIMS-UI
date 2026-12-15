@@ -136,7 +136,6 @@ const state = {
   metricsLoadedAt: null,
   intelligenceDigest: null,
   intelligenceState: null,
-  intelligenceReflection: null,
   intelligenceDigestUnavailable: false,
   intelligenceDigestError: null,
   socialStatus: null,
@@ -879,25 +878,18 @@ function quarantineView() {
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
-  const selfModel = state.intelligenceState;
-  const reflection = state.intelligenceReflection;
-  const count = (value) => Number.isSafeInteger(value) ? value : "Unavailable";
-  const selfModelPanel = selfModel
-    ? staticMarkup("intelligence-self-model", ...[
-      titleCase(selfModel.mode || "unknown"), count(selfModel.competence?.proven),
-      count(selfModel.competence?.insufficientData), count(selfModel.competence?.degraded),
-      titleCase(selfModel.workers?.overall || "unavailable"),
-      count(selfModel.capabilities?.capabilities?.filter((item) => item.configured === true).length),
-      titleCase(selfModel.attribution?.available === true ? "available" : selfModel.attribution?.status || "unavailable"),
-    ].map(escapeHtml))
-    : staticMarkup("intelligence-self-model-unavailable");
-  const reflectionPanel = reflection
-    ? staticMarkup("intelligence-reflection", ...[
-      formatDateTime(reflection.generatedAt), count(reflection.scorecard?.passed),
-      count(reflection.scorecard?.total), count(reflection.competence?.insufficientData),
-      count(reflection.operatorCorrections),
-    ].map(escapeHtml))
-    : staticMarkup("intelligence-reflection-unavailable");
+  const model = state.intelligenceState || {};
+  const competence = model.competence || {};
+  const reflection = model.reflectionReport || {};
+  const selfModelPanel = staticMarkup("intelligence-self-model", ...[
+    model.mode || "Unavailable", competence.proven, competence.insufficientData, competence.degraded,
+    model.workers?.overall || "Unavailable",
+    model.capabilities?.capabilities?.filter((item) => item.configured === true).length,
+    model.attribution?.available ? "Available" : model.attribution?.status,
+    reflection.generatedAt ? formatDateTime(reflection.generatedAt) : "Unavailable",
+    reflection.scorecard?.passed, reflection.scorecard?.total,
+    reflection.competence?.insufficientData, reflection.operatorCorrections,
+  ].map((value) => escapeHtml(String(value ?? "Unavailable"))));
   const digestMessage = state.intelligenceDigestError ? escapeHtml(state.intelligenceDigestError)
     : staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable" : `digest-${!digest ? "not-loaded" : digest.enabled ? "observe-only" : "disabled"}`);
   const digestTemplate = digest?.enabled ? "intelligence-digest" : "intelligence-digest-empty";
@@ -937,7 +929,6 @@ function analyticsView() {
       (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`))}
     ${staticMarkup(digestTemplate, digestMessage, ...digestValues)}
     ${selfModelPanel}
-    ${reflectionPanel}
     ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
       countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
       metrics.newsletterRequests
@@ -2181,12 +2172,10 @@ async function loadMetrics() {
     try {
       const digestResult = await client.intelligenceDigest();
       state.intelligenceDigest = digestResult.digest;
-      state.intelligenceState = digestResult.selfModel || null;
-      state.intelligenceReflection = digestResult.reflectionReport || null;
+      state.intelligenceState = { ...(digestResult.selfModel || {}), reflectionReport: digestResult.reflectionReport || null };
     } catch (error) {
       state.intelligenceDigest = null;
       state.intelligenceState = null;
-      state.intelligenceReflection = null;
       if (error?.status === 404) state.intelligenceDigestUnavailable = true;
       else state.intelligenceDigestError = error?.message || "Intelligence digest could not be loaded.";
     }
