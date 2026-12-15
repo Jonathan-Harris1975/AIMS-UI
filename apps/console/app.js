@@ -925,12 +925,9 @@ function analyticsView() {
       ${summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green")}
       ${summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue")}
     </div>
-    <section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Volume by channel</strong><span>Window share</span></div></header>
-      <div class="analytics-bars">${metrics.channels.map(({ channel, count }) => `<div>
-        <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
-      </div>`).join("") || '<p>No conversations in this reporting window.</p>'}</div>
-    </section>
+    ${staticMarkup("analytics-volume", metrics.channels.map(({ channel, count }) => `<div>
+      <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
+    </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
     <section class="panel analytics-panel">
       <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
       ${countList(metrics.autonomy, (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`)}
