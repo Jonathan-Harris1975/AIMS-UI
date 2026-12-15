@@ -239,7 +239,12 @@ test("intelligence correction uses the conversation-scoped AIMS endpoint", async
   let captured;
   const client = new AimsCommsClient({ baseUrl: "/console/api", fetchImpl: async (url, options) => {
     captured = { url, options };
-    return new Response(JSON.stringify({ ok: true, duplicate: false, correction: { id: "cor_123", decisionId: "dec_123", category: "tone", correctionType: "edited" } }), { status: 201, headers: { "content-type": "application/json" } });
+    const payload = {
+      ok: true,
+      duplicate: false,
+      correction: { id: "cor_123", decisionId: "dec_123", category: "tone", correctionType: "edited" },
+    };
+    return new Response(JSON.stringify(payload), { status: 201, headers: { "content-type": "application/json" } });
   } });
   const result = await client.recordIntelligenceCorrection("cnv/123", { category: "tone", correctionType: "edited" });
   assert.equal(result.correction.decisionId, "dec_123");
