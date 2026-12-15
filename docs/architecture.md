@@ -53,7 +53,7 @@ The public widget cannot call operator routes, read other sessions or mint deleg
 
 ## Analytics contract
 
-The console consumes the AIMS `/metrics` envelope, including `metrics`, the separate `workerHealth` snapshot and the optional `intelligenceSummary`. That summary reports attribution states only; a missing summary is shown as unavailable and is never converted to zero. It reads `volume.conversations`, `responseTime.average_seconds`, `resolutionTime.resolved`, quarantine failure rows and channel rows. Mean first-response time is labelled as an average; quarantine events are counts rather than a fabricated failure rate. Queue size is not substituted for reporting-window volume.
+The console consumes the AIMS `/metrics` envelope, including `metrics`, the separate `workerHealth` snapshot and the optional `seven-day intelligence digest`. That summary reports attribution states only; a missing summary is shown as unavailable and is never converted to zero. It reads `volume.conversations`, `responseTime.average_seconds`, `resolutionTime.resolved`, quarantine failure rows and channel rows. Mean first-response time is labelled as an average; quarantine events are counts rather than a fabricated failure rate. Queue size is not substituted for reporting-window volume.
 
 `autonomyOutcomes` is one current outcome per conversation in the cohort defined by its first decision time; pending/undecided conversations are excluded. SMTP confirmation acceptance and confirmed consent are displayed separately. Newsletter request counters are cumulative for the backend state file and are not date-filtered or guaranteed shared across backend instances. Worker health is a current snapshot outside the reporting window.
 
