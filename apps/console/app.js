@@ -884,26 +884,14 @@ function quarantineView() {
   `);
 }
 
-function intelligenceDigestMarkup() {
-  const digest = state.intelligenceDigest;
-  if (state.intelligenceDigestUnavailable) return staticMarkup("intelligence-digest", "<p>Unavailable from this AIMS backend version.</p>");
-  if (!digest) return staticMarkup("intelligence-digest", "<p>Digest has not been loaded.</p>");
-  if (digest.enabled !== true) return staticMarkup("intelligence-digest", "<p>Capture is disabled. Counts are unavailable, not zero.</p>");
-  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : "Unavailable";
-  const attribution = digest.attribution || {};
-  return staticMarkup("intelligence-digest", `<p>Observe-only · ${escapeHtml(digest.collection || "unknown")} capture</p>
-    <ul><li>Handled decisions: <strong>${count(digest.handled?.total)}</strong></li>
-    <li>Outcomes: <strong>${count(digest.outcomes?.total)}</strong></li>
-    <li>Attribution: pending ${count(attribution.pending)}, observed ${count(attribution.observed)},
-      expired without signal ${count(attribution.expired_no_signal)}, confounded ${count(attribution.confounded)},
-      missing ${count(attribution.missing)}</li>
-    <li>Operator corrections: <strong>${count(digest.corrections?.total)}</strong></li>
-    <li>Learned changes: ${escapeHtml(digest.learnedChanges?.state || "Unavailable")}</li>
-    <li>Cost: ${escapeHtml(digest.cost?.state || "Unavailable")}</li></ul>`);
-}
-
 function analyticsView() {
   const metrics = state.metrics;
+  const digest = state.intelligenceDigest;
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : "Unavailable";
+  const digestMessage = state.intelligenceDigestUnavailable ? "Unavailable from this AIMS backend version."
+    : !digest ? "Digest has not been loaded."
+    : digest.enabled !== true ? "Capture is disabled. Counts are unavailable, not zero."
+    : `Observe-only: handled ${count(digest.handled?.total)}, outcomes ${count(digest.outcomes?.total)}; pending ${count(digest.attribution?.pending)}, observed ${count(digest.attribution?.observed)}, expired ${count(digest.attribution?.expired_no_signal)}, confounded ${count(digest.attribution?.confounded)}, missing ${count(digest.attribution?.missing)}; corrections ${count(digest.corrections?.total)}; learning ${escapeHtml(digest.learnedChanges?.state || "Unavailable")}; cost ${escapeHtml(digest.cost?.state || "Unavailable")}.`;
   const header = pageHeader(
     "Analytics",
     "Response, resolution, automation and failures",
@@ -939,7 +927,7 @@ function analyticsView() {
       <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
       ${countList(metrics.autonomy, (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`)}
     </section>
-    ${intelligenceDigestMarkup()}
+    ${staticMarkup("intelligence-digest", escapeHtml(digestMessage))}
     ${staticMarkup("intel", escapeHtml(state.intel || "Unavailable"))}
     <section class="panel analytics-panel">
       ${staticMarkup("newsletter-header")}
@@ -2185,7 +2173,6 @@ async function loadMetrics() {
   try {
     const metricsResult = await client.metrics();
     state.metrics = readCommsMetrics(metricsResult);
-    state.intel = metricsResult.intelligenceSummary;
     state.intelligenceDigestUnavailable = false;
     try {
       const digestResult = await client.intelligenceDigest();
