@@ -880,25 +880,23 @@ function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
   const selfModel = state.intelligenceState;
-  const competence = selfModel?.competence || {};
-  const configuredCapabilities = selfModel?.capabilities?.capabilities?.filter((item) => item.configured === true).length;
-  const attributionState = selfModel?.attribution?.available === true ? "available" : selfModel?.attribution?.status || "unavailable";
-  const selfModelPanel = selfModel
-    ? staticMarkup("intelligence-self-model", escapeHtml(titleCase(selfModel.mode || "unknown")),
-      Number.isSafeInteger(competence.proven) ? competence.proven : "Unavailable",
-      Number.isSafeInteger(competence.insufficientData) ? competence.insufficientData : "Unavailable",
-      Number.isSafeInteger(competence.degraded) ? competence.degraded : "Unavailable",
-      escapeHtml(titleCase(selfModel.workers?.overall || "unavailable")),
-      Number.isSafeInteger(configuredCapabilities) ? configuredCapabilities : "Unavailable",
-      escapeHtml(titleCase(attributionState)))
-    : staticMarkup("intelligence-self-model-unavailable");
   const reflection = state.intelligenceReflection;
+  const count = (value) => Number.isSafeInteger(value) ? value : "Unavailable";
+  const selfModelPanel = selfModel
+    ? staticMarkup("intelligence-self-model", ...[
+      titleCase(selfModel.mode || "unknown"), count(selfModel.competence?.proven),
+      count(selfModel.competence?.insufficientData), count(selfModel.competence?.degraded),
+      titleCase(selfModel.workers?.overall || "unavailable"),
+      count(selfModel.capabilities?.capabilities?.filter((item) => item.configured === true).length),
+      titleCase(selfModel.attribution?.available === true ? "available" : selfModel.attribution?.status || "unavailable"),
+    ].map(escapeHtml))
+    : staticMarkup("intelligence-self-model-unavailable");
   const reflectionPanel = reflection
-    ? staticMarkup("intelligence-reflection", escapeHtml(formatDateTime(reflection.generatedAt)),
-      Number.isSafeInteger(reflection.scorecard?.passed) ? reflection.scorecard.passed : "Unavailable",
-      Number.isSafeInteger(reflection.scorecard?.total) ? reflection.scorecard.total : "Unavailable",
-      Number.isSafeInteger(reflection.competence?.insufficientData) ? reflection.competence.insufficientData : "Unavailable",
-      Number.isSafeInteger(reflection.operatorCorrections) ? reflection.operatorCorrections : "Unavailable")
+    ? staticMarkup("intelligence-reflection", ...[
+      formatDateTime(reflection.generatedAt), count(reflection.scorecard?.passed),
+      count(reflection.scorecard?.total), count(reflection.competence?.insufficientData),
+      count(reflection.operatorCorrections),
+    ].map(escapeHtml))
     : staticMarkup("intelligence-reflection-unavailable");
   const digestMessage = state.intelligenceDigestError ? escapeHtml(state.intelligenceDigestError)
     : staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable" : `digest-${!digest ? "not-loaded" : digest.enabled ? "observe-only" : "disabled"}`);
