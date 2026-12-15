@@ -569,7 +569,7 @@ function queueTable(rows = queueRows(), limit = 50, compact = false) {
   return `
     <div class="queue-wrap">
       <table class="queue-table ${compact ? "queue-table-compact" : ""}">
-        <thead><tr><th>Conversation</th><th>Channel</th><th>Type</th><th>Priority</th><th>Status</th><th>Age</th><th>Owner</th><th>AI</th><th><span class="sr-only">Open</span></th></tr></thead>
+${staticMarkup("queue-table-head")}
         <tbody>
           ${visible.map((row) => `
             <tr data-conversation-id="${escapeHtml(row.id)}" tabindex="0" aria-label="Open conversation with ${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}">
