@@ -891,15 +891,13 @@ function analyticsView() {
   const digestMessage = state.intelligenceDigestUnavailable ? "Unavailable from this AIMS backend version."
     : !digest ? "Digest has not been loaded."
     : digest.enabled !== true ? "Capture is disabled. Counts are unavailable, not zero." : "Observe-only summary.";
-  const digestRows = digest?.enabled === true ? [
-    ["Handled", digest.handled?.total], ["Outcomes", digest.outcomes?.total],
-    ["Pending", digest.attribution?.pending], ["Observed", digest.attribution?.observed],
-    ["Expired without signal", digest.attribution?.expired_no_signal],
-    ["Confounded", digest.attribution?.confounded], ["Missing", digest.attribution?.missing],
-    ["Corrections", digest.corrections?.total],
-  ].map(([label, value]) => `<li>${label}: ${count(value)}</li>`).join("")
-    + `<li>Learning: ${escapeHtml(digest.learnedChanges?.state || "Unavailable")}</li><li>Cost: ${escapeHtml(digest.cost?.state || "Unavailable")}</li>`
-    : "";
+  const digestValues = digest?.enabled === true ? [
+    count(digest.handled?.total), count(digest.outcomes?.total), count(digest.attribution?.pending),
+    count(digest.attribution?.observed), count(digest.attribution?.expired_no_signal),
+    count(digest.attribution?.confounded), count(digest.attribution?.missing),
+    count(digest.corrections?.total), escapeHtml(digest.learnedChanges?.state || "Unavailable"),
+    escapeHtml(digest.cost?.state || "Unavailable"),
+  ] : Array(10).fill("");
   const header = pageHeader(
     "Analytics",
     "Response, resolution, automation and failures",
@@ -932,8 +930,7 @@ function analyticsView() {
       <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
       ${countList(metrics.autonomy, (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`)}
     </section>
-    ${staticMarkup("intelligence-digest", escapeHtml(digestMessage), digestRows)}
-    ${staticMarkup("intel", escapeHtml(state.intel || "Unavailable"))}
+    ${staticMarkup("intelligence-digest", escapeHtml(digestMessage), ...digestValues)}
     <section class="panel analytics-panel">
       ${staticMarkup("newsletter-header")}
       ${countList(metrics.newsletter, (row) => titleCase(row.outcome))}
@@ -942,12 +939,9 @@ function analyticsView() {
         ? countList(Object.entries(metrics.newsletterRequests).map(([outcome, count]) => ({ outcome, count })), (row) => titleCase(row.outcome))
         : '<p>Request counters unavailable.</p>'}
     </section>
-    <section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Worker health</strong><span>Latest heartbeat (not windowed).</span></div></header>
-      <p>${escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown"))} · Checked ${escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt))}</p>
-      <ul>${(metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}):
-        ${escapeHtml(titleCase(worker.status))}</li>`).join("")}</ul>
-    </section>
+    ${staticMarkup("worker-health", escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown")),
+      escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt)),
+      (metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}): ${escapeHtml(titleCase(worker.status))}</li>`).join(""))}
   `);
 }
 
