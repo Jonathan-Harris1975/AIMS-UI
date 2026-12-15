@@ -890,16 +890,13 @@ function analyticsView() {
   const digest = state.intelligenceDigest;
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : "Unavailable";
   const digestMessage = state.intelligenceDigestUnavailable ? "Unavailable from this AIMS backend version."
-    : state.intelligenceDigestError ? state.intelligenceDigestError
-    : !digest ? "Digest has not been loaded."
-    : digest.enabled !== true ? "Capture is disabled. Counts are unavailable, not zero." : "Observe-only summary.";
-  const digestValues = digest?.enabled === true ? [
-    count(digest.handled?.total), count(digest.outcomes?.total), count(digest.attribution?.pending),
-    count(digest.attribution?.observed), count(digest.attribution?.expired_no_signal),
-    count(digest.attribution?.confounded), count(digest.attribution?.missing),
-    count(digest.corrections?.total), escapeHtml(digest.learnedChanges?.state || "Unavailable"),
-    escapeHtml(digest.cost?.state || "Unavailable"),
-  ] : Array(10).fill("");
+    : state.intelligenceDigestError || (!digest ? "Digest has not been loaded."
+      : digest.enabled ? "Observe-only summary." : "Capture is disabled. Counts are unavailable, not zero.");
+  const digestValues = digest?.enabled ? [
+    digest.handled?.total, digest.outcomes?.total, digest.attribution?.pending, digest.attribution?.observed,
+    digest.attribution?.expired_no_signal, digest.attribution?.confounded, digest.attribution?.missing,
+    digest.corrections?.total, digest.learnedChanges?.state, digest.cost?.state,
+  ].map((value, index) => index > 7 ? escapeHtml(value || "Unavailable") : count(value)) : [];
   const header = pageHeader(
     "Analytics",
     "Response, resolution, automation and failures",
