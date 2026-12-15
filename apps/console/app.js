@@ -901,8 +901,8 @@ function analyticsView() {
     `<button class="button secondary" data-action="load-metrics" ${state.metricsLoading ? "disabled" : ""}>Refresh metrics</button>`,
   );
   const notice = state.metricsLoading ? staticMarkup("analytics-loading")
-    : state.metricsError ? staticMarkup("analytics-error", escapeHtml(state.metricsError),
-      metrics ? "Previous results are shown below." : "Select Refresh metrics to retry.") : "";
+    : state.metricsError ? staticMarkup(metrics ? "analytics-previous-error" : "analytics-initial-error",
+      escapeHtml(state.metricsError)) : "";
   if (!metrics) return shell(`${header}${notice || staticMarkup("analytics-not-loaded")}`);
   const maximum = Math.max(1, ...metrics.channels.map((row) => row.count));
   const countList = (rows, label) => rows === null ? '<p>Not available from this backend version.</p>'
