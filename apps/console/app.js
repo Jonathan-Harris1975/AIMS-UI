@@ -135,6 +135,8 @@ const state = {
   metricsError: null,
   metricsLoadedAt: null,
   intelligenceDigest: null,
+  intelligenceState: null,
+  intelligenceReflection: null,
   intelligenceDigestUnavailable: false,
   intelligenceDigestError: null,
   socialStatus: null,
@@ -877,6 +879,23 @@ function quarantineView() {
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
+  const selfModel = state.intelligenceState;
+  const competence = selfModel?.competence || {};
+  const selfModelPanel = selfModel
+    ? staticMarkup("intelligence-self-model", escapeHtml(titleCase(selfModel.mode || "unknown")),
+      Number.isSafeInteger(competence.proven) ? competence.proven : "Unavailable",
+      Number.isSafeInteger(competence.insufficientData) ? competence.insufficientData : "Unavailable",
+      Number.isSafeInteger(competence.degraded) ? competence.degraded : "Unavailable",
+      escapeHtml(titleCase(selfModel.workers?.overall || "unavailable")))
+    : staticMarkup("intelligence-self-model-unavailable");
+  const reflection = state.intelligenceReflection;
+  const reflectionPanel = reflection
+    ? staticMarkup("intelligence-reflection", escapeHtml(formatDateTime(reflection.generatedAt)),
+      Number.isSafeInteger(reflection.scorecard?.passed) ? reflection.scorecard.passed : "Unavailable",
+      Number.isSafeInteger(reflection.scorecard?.total) ? reflection.scorecard.total : "Unavailable",
+      Number.isSafeInteger(reflection.competence?.insufficientData) ? reflection.competence.insufficientData : "Unavailable",
+      Number.isSafeInteger(reflection.operatorCorrections) ? reflection.operatorCorrections : "Unavailable")
+    : staticMarkup("intelligence-reflection-unavailable");
   const digestMessage = state.intelligenceDigestError ? escapeHtml(state.intelligenceDigestError)
     : staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable" : `digest-${!digest ? "not-loaded" : digest.enabled ? "observe-only" : "disabled"}`);
   const digestTemplate = digest?.enabled ? "intelligence-digest" : "intelligence-digest-empty";
@@ -915,6 +934,8 @@ function analyticsView() {
     ${staticMarkup("analytics-autonomy", countList(metrics.autonomy,
       (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`))}
     ${staticMarkup(digestTemplate, digestMessage, ...digestValues)}
+    ${selfModelPanel}
+    ${reflectionPanel}
     ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
       countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
       metrics.newsletterRequests
@@ -2158,8 +2179,12 @@ async function loadMetrics() {
     try {
       const digestResult = await client.intelligenceDigest();
       state.intelligenceDigest = digestResult.digest;
+      state.intelligenceState = digestResult.selfModel || null;
+      state.intelligenceReflection = digestResult.reflectionReport || null;
     } catch (error) {
       state.intelligenceDigest = null;
+      state.intelligenceState = null;
+      state.intelligenceReflection = null;
       if (error?.status === 404) state.intelligenceDigestUnavailable = true;
       else state.intelligenceDigestError = error?.message || "Intelligence digest could not be loaded.";
     }
