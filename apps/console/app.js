@@ -888,15 +888,14 @@ function quarantineView() {
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
-  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : "Unavailable";
-  const digestMessage = state.intelligenceDigestUnavailable ? "Unavailable from this AIMS backend version."
-    : state.intelligenceDigestError || (!digest ? "Digest has not been loaded."
-      : digest.enabled ? "Observe-only summary." : "Capture is disabled. Counts are unavailable, not zero.");
+  const digestMessage = state.intelligenceDigestUnavailable ? "Digest unavailable on this backend."
+    : state.intelligenceDigestError || (!digest ? "Digest not loaded."
+      : digest.enabled ? "Observe-only." : "Capture disabled; counts unavailable.");
   const digestValues = digest?.enabled ? [
     digest.handled?.total, digest.outcomes?.total, digest.attribution?.pending, digest.attribution?.observed,
     digest.attribution?.expired_no_signal, digest.attribution?.confounded, digest.attribution?.missing,
     digest.corrections?.total, digest.learnedChanges?.state, digest.cost?.state,
-  ].map((value, index) => index > 7 ? escapeHtml(value || "Unavailable") : count(value)) : [];
+  ].map((v, i) => i > 7 ? escapeHtml(v || "Unavailable") : Number.isSafeInteger(v) && v >= 0 ? v : "Unavailable") : [];
   const header = pageHeader(
     "Analytics",
     "Response, resolution, automation and failures",
