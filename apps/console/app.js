@@ -1036,8 +1036,7 @@ function settingsView() {
 ${staticMarkup("settings-connection",
           escapeHtml(config.apiBaseUrl),
           escapeHtml(state.bootstrap?.apiVersion || "Unknown"))}
-<section class="panel settings-card"><h3>Display</h3>
-<label><input type="checkbox" data-density-toggle ${displayDensity === "comfortable" ? "checked" : ""}> Comfortable spacing</label></section>
+${staticMarkup("settings-display", displayDensity === "comfortable" ? "checked" : "")}
 ${document.getElementById("audio-settings").innerHTML}
 ${staticMarkup("settings-identity",
           escapeHtml(identity.actor || "Unknown"),
