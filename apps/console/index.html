@@ -523,15 +523,16 @@
     <template id="digest-not-loaded">Digest has not been loaded.</template>
     <template id="digest-observe-only">Observe-only summary.</template>
     <template id="digest-disabled">Capture is disabled. Counts are unavailable, not zero.</template>
-    <template id="analytics-loading"><p role="status">Loading metrics…</p></template>
+    <template id="analytics-loading"><section class="panel"><p role="status">Loading metrics…</p></section></template>
   <template id="analytics-previous-error"><p role="alert">{{0}} Previous results are shown below.</p></template>
-  <template id="analytics-initial-error"><p role="alert">{{0}} Select Refresh metrics to retry.</p></template>
+  <template id="analytics-initial-error"><section class="panel"><p role="alert">{{0}} Select Refresh metrics to retry.</p></section></template>
   <template id="analytics-not-loaded"><section class="panel"><p>Metrics have not been loaded.</p></section></template>
   <template id="analytics-period"><p>Reporting window: {{0}} – {{1}}. Loaded {{2}}.</p></template>
     <template id="analytics-autonomy"><section class="panel analytics-panel">
       <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
       {{0}}
     </section></template>
+    <template id="intelligence-digest-empty"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Intelligence digest</strong><span>Seven-day observe-only summary</span></div></header><p>{{0}}</p></section></template>
     <template id="intelligence-digest"><section class="panel analytics-panel">
       <header class="panel-header"><div><strong>Intelligence digest</strong><span>Seven-day observe-only summary</span></div></header>
       <p>{{0}}</p><ul>
