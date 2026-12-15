@@ -569,7 +569,41 @@ function queueTable(rows = queueRows(), limit = 50, compact = false) {
       <table class="queue-table ${compact ? "queue-table-compact" : ""}">
         <thead><tr><th>Conversation</th><th>Channel</th><th>Type</th><th>Priority</th><th>Status</th><th>Age</th><th>Owner</th><th>AI</th><th><span class="sr-only">Open</span></th></tr></thead>
         <tbody>
-          ${visible.map((row) => staticMarkup("queue-card",
+          ${visible.map((row) => `
+            <tr data-conversation-id="${escapeHtml(row.id)}" tabindex="0" aria-label="Open conversation with ${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}">
+              <td><div class="conversation-cell">
+                <div class="channel-avatar channel-${escapeHtml(row.channel)}">
+                  ${escapeHtml(channelLabel(row.channel).charAt(0))}
+                </div>
+                <div>
+                  <strong>${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}</strong>
+                  <span>${escapeHtml(row.subject || row.summary_text || "Conversation")}</span>
+                  <small>${escapeHtml(row.summary_text || "")}${row.last_auto_sent_at
+                    ? ` · Sent automatically ${escapeHtml(formatRelativeTime(row.last_auto_sent_at))}`
+                    : ""}</small>
+                </div>
+              </div></td>
+              <td><span class="channel-label channel-label-${escapeHtml(row.channel)}">${escapeHtml(channelLabel(row.channel))}</span></td>
+              <td>${interactionLabel(row) === channelLabel(row.channel) ? "—"
+                : `<span class="interaction-label">${escapeHtml(interactionLabel(row))}</span>`}</td>
+              <td>${priorityPill(row.priority_label)}</td>
+              <td>${statusPill(row.operational_status)}</td>
+              <td><span class="age ${row.response_overdue ? "overdue" : ""}">${escapeHtml(secondsToAge(row.age_seconds))}</span></td>
+              <td><span class="owner">${row.owner_type === "person"
+                ? `<i>H</i>Human assigned`
+                : row.owner_type === "automation"
+                  ? `<i>A</i>Automated`
+                  : row.owner_id
+                    ? `<i>${escapeHtml(row.owner_id.charAt(0).toUpperCase())}</i>Assigned`
+                    : "Unassigned"}</span></td>
+              <td><span class="ai-state risk-${escapeHtml(row.risk_level || "unknown")}">${escapeHtml(titleCase(row.intent || "Unanalysed"))}</span></td>
+              <td><button class="row-arrow" data-conversation-id="${escapeHtml(row.id)}" aria-label="Open conversation">${icons.arrow}</button></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <div class="queue-cards" aria-label="Conversations">
+        ${visible.map((row) => staticMarkup("queue-card",
           escapeHtml(row.id),
           escapeHtml(row.channel),
           escapeHtml(channelLabel(row.channel).charAt(0)),
@@ -587,6 +621,262 @@ function queueTable(rows = queueRows(), limit = 50, compact = false) {
             : row.owner_type === "automation" ? "Automated" : row.owner_id ? "Assigned" : "Unassigned",
           escapeHtml(titleCase(row.intent || "Unanalysed")),
         )).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function dashboardView() {
+  const urgent = state.queue
+    .filter((row) => row.response_overdue
+      || ["critical", "high"].includes(String(row.priority_label || "").toLowerCase())
+      || ["blocked", "quarantined", "escalated"].includes(String(row.operational_status || "").toLowerCase()))
+    .sort((a, b) => Number(b.response_overdue) - Number(a.response_overdue)
+      || Number(b.priority_score || 0) - Number(a.priority_score || 0))
+    .slice(0, 5);
+  const channelCounts = Object.entries(state.queue.reduce((acc, row) => ({ ...acc, [row.channel]: (acc[row.channel] || 0) + 1 }), {}));
+  const maximum = Math.max(1, ...channelCounts.map(([, count]) => count));
+  const socialPoll = state.socialStatus?.monitoring;
+  const emailAccount = Object.values(state.emailStatus?.accounts || {})[0] || {};
+  const chat = state.chatStatus;
+  return shell(`
+    ${pageHeader(
+      "Overview",
+      "Review exceptions and automated activity.",
+      `<button class="button secondary" data-action="refresh">Refresh data</button>
+<button class="button primary" data-view="inbox">Open inbox</button>`,
+    )}
+${staticMarkup("dashboard-health",
+      state.monitoringUnavailable || state.error ? "Incomplete snapshot" : "Configuration snapshot",
+      signalLamp(state.monitoringUnavailable || state.error ? "amber" : "neutral"),
+      state.monitoringUnavailable ? "Some monitoring is unavailable · " : "",
+      !socialPoll ? "Unknown" : socialPoll.pollWorkerEnabled ? "Enabled" : "Off",
+      !state.emailStatus ? "Unknown" : emailAccount.workerRunning ? "Polling" : emailAccount.workerStarted ? "Scheduled" : "Off",
+      !chat ? "Unknown" : chat.enabled ? "Enabled" : "Off")}
+    ${summaryCards()}
+<div class="dashboard-grid">
+${staticMarkup("dashboard-attention", urgent.length ? queueTable(urgent, 5, true) : state.error ? emptyState(
+          "Attention status unavailable",
+          "Refresh failed. Current exceptions are unknown.",
+        ) : emptyState(
+          "No conversations need attention",
+          "No exceptions in the loaded queue.",
+        ))}
+${staticMarkup("dashboard-channel", state.error ? "Last loaded queue · refresh failed" : "Loaded queue distribution",
+      channelCounts.map(([channel, count]) => `<div>
+<span>${escapeHtml(channelLabel(channel))}</span>
+<div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div>
+<b>${count}</b>
+</div>`).join("") || `<p class="muted">${state.error ? "Distribution unavailable until the queue refresh recovers." : "No queue records yet."}</p>`)}
+</div>
+  `);
+}
+
+function inboxView() {
+  return shell(`
+    ${pageHeader(
+      "Unified inbox",
+      "Review communications exceptions.",
+      `<button class="button secondary" data-action="refresh">Refresh queue</button>`,
+    )}
+    <section class="panel inbox-panel">
+      <header class="panel-header stacked">
+        <div>
+          <strong>${queueRows().length} conversations</strong>
+          <span>Loaded queue · ${state.queueLoadedAt ? escapeHtml(formatDateTime(state.queueLoadedAt)) : "Not yet refreshed"}
+            ${state.error ? " · refresh failed" : ""} · up to 50 conversations</span>
+        </div>
+        ${quickFilterBar()}${filterBar()}${document.getElementById("comms-indicator-key").innerHTML}
+      </header>
+      ${queueTable()}
+    </section>
+  `);
+}
+
+function socialPlatformSummary(rows) {
+  const counts = { facebook: 0, instagram: 0, youtube: 0 };
+  for (const row of rows) if (row.channel in counts) counts[row.channel] += 1;
+  return `<div class="social-platform-summary">
+    ${Object.entries(counts).map(([platform, count]) => `<span class="channel-label channel-label-${platform}">
+      ${escapeHtml(channelLabel(platform))} <b>${count}</b>
+    </span>`).join("")}
+  </div>`;
+}
+
+function socialGroupView(type) {
+  const isDm = type === "dm";
+  const allowedChannels = isDm ? ["facebook", "instagram"] : ["facebook", "instagram", "youtube"];
+  const rows = queueRows({ interactionType: type, socialOnly: true });
+  const title = isDm ? "DMs" : "Comments";
+  const copy = isDm
+    ? "Private Facebook and Instagram conversations grouped in one operator queue."
+    : "Facebook, Instagram and YouTube comments grouped separately from private messages.";
+  return shell(`
+    ${pageHeader(title, copy, `<button class="button secondary" data-action="refresh">Refresh ${isDm ? "DMs" : "comments"}</button>`)}
+    <section class="panel inbox-panel social-group-panel">
+      <header class="panel-header stacked">
+        <div>
+          <strong>${rows.length} ${isDm ? "DM conversations" : "comment threads"}</strong>
+          <span>${isDm
+            ? "YouTube does not expose a private DM lane here."
+            : "Public interaction work stays out of the private-message queue."}</span>
+          ${socialPlatformSummary(rows)}
+        </div>
+        ${filterBar(false, allowedChannels)}
+      </header>
+      ${queueTable(rows)}
+    </section>
+  `);
+}
+
+function dmsView() { return socialGroupView("dm"); }
+function commentsView() { return socialGroupView("comment"); }
+
+function pendingApprovals() {
+  const approvals = [];
+  for (const row of state.queue) {
+    if (row.escalation_required || ["medium", "high", "critical"].includes(row.risk_level)) {
+      approvals.push({
+        id: `approval-${row.id}`,
+        conversationId: row.id,
+        title: row.subject,
+        contact: row.display_name,
+        action: row.abuse_label && row.abuse_label !== "none" ? "Moderation action" : "Reply review",
+        risk: row.risk_level,
+        priority: row.priority_label,
+        rationale: row.next_action,
+      });
+    }
+  }
+  return approvals;
+}
+
+function approvalsView() {
+  const approvals = pendingApprovals();
+  return shell(`
+    ${pageHeader("Approvals", "Review requirements in the loaded queue. Risky actions remain parked until an authorised reviewer makes the decision.")}
+    <div class="cards-list">
+      ${approvals.length ? approvals.map((approval) => `
+        <article class="approval-card">
+          <div class="approval-icon">${icons.approval}</div>
+          <div class="approval-copy">
+            <div>
+              ${priorityPill(approval.priority)}
+              <span class="risk-label">${escapeHtml(titleCase(approval.risk || "unknown"))} risk</span>
+            </div>
+            <h3>${escapeHtml(approval.title)}</h3>
+            <p>${escapeHtml(approval.rationale || "Review evidence and scope.")}</p>
+            <small>${escapeHtml(approval.contact || "Unknown contact")} · ${escapeHtml(approval.action)}</small>
+          </div>
+          <div class="approval-actions"><button class="button secondary" data-conversation-id="${escapeHtml(approval.conversationId)}">Review context</button></div>
+        </article>
+      `).join("") : emptyState("No approvals in the loaded queue", "Refresh the queue to check for new review requirements.")}
+    </div>
+  `);
+}
+
+function contactsView() {
+  const contacts = [...new Map(state.queue
+    .filter((row) => row.contact_id && !(row.display_name === "Deleted contact" && !row.primary_email))
+    .map((row) => [row.contact_id, row])).values()];
+  const role = state.bootstrap?.identity?.role || "read_only";
+  const canEdit = roleAllows(role, "identity");
+  const canDelete = roleAllows(role, "retention");
+  const profile = state.contactProfile?.profile || state.contactProfile || null;
+  const contact = profile?.contact || null;
+  const editor = contact ? `
+    ${staticMarkup("contact-editor",
+      profile.conversations?.length || 0, profile.conversations?.length === 1 ? "" : "s", icons.close,
+      escapeHtml(contact.display_name || ""), escapeHtml(contact.primary_email || ""), escapeHtml(contact.phone || ""),
+      canEdit ? "" : "disabled",
+      canDelete ? `<button class="button danger" type="button" data-action="delete-contact" ${state.contactBusy ? "disabled" : ""}>Delete contact</button>` : "",
+      canEdit ? `<button class="button primary" type="submit" ${state.contactBusy ? "disabled" : ""}>Save changes</button>` : "")}
+  ` : state.contactBusy ? `<section class="panel contact-editor" role="status" aria-live="polite" aria-busy="true"><p class="muted">Loading contact…</p></section>` : "";
+  return shell(`
+    ${pageHeader("Contacts", "Edit contact details without breaking the conversation history anchored to each record.")}
+    ${editor}
+    <section class="panel contacts-panel">
+      <div class="contact-grid">
+        ${contacts.map((row) => `<article class="contact-card">
+          <div class="avatar large">${escapeHtml((row.display_name || "U").charAt(0))}</div>
+          <div>
+            <strong>${escapeHtml(row.display_name || "Unknown contact")}</strong>
+            <span>${escapeHtml(row.primary_email || `${channelLabel(row.channel)} identity`)}</span>
+            <small>
+              ${escapeHtml(channelLabel(row.channel))} · ${escapeHtml(titleCase(row.intent || "unclassified"))}
+            </small>
+          </div>
+          <div class="contact-card-actions">
+            <button class="button secondary compact" type="button"
+              data-contact-id="${escapeHtml(row.contact_id)}">Manage</button>
+            <button class="icon-button" type="button" data-conversation-id="${escapeHtml(row.id)}"
+              aria-label="Open latest conversation">${icons.arrow}</button>
+          </div>
+        </article>`).join("") || emptyState("No contacts", "Contacts will appear after the first accepted conversation.")}
+      </div>
+    </section>
+  `);
+}
+
+function workflowsView() {
+  const workflowGroups = state.queue.reduce((acc, row) => ({ ...acc, [row.workflow || "unassigned"]: (acc[row.workflow || "unassigned"] || 0) + 1 }), {});
+  return shell(`
+    ${pageHeader("Workflows", "Monitor workflow assignments in the loaded queue and inspect conversations when intervention is needed.")}
+    <div class="workflow-grid">
+      ${Object.entries(workflowGroups).map(([name, count]) => `${staticMarkup("workflow-card",
+          icons.workflow,
+          escapeHtml(titleCase(name)),
+          count,
+          count === 1 ? "" : "s")}`).join("") || emptyState(
+        "No workflow activity",
+        "Definitions will appear after the backend returns workflow records.",
+      )}
+    </div>
+  `);
+}
+
+function quarantineSummary(item) {
+  if (item.error_code === "reply_evidence_reference_invalid") return "The reply cited a source outside the approved evidence. Review or regenerate the draft.";
+  if (/OpenRouter 402|more credits|openrouter_credits/i.test(item.error_message || "")) return "AI generation failed because available OpenRouter credit could not cover the request at the time.";
+  return String(item.error_message || "Processing failed. Open technical details for more information.").slice(0, 180);
+}
+
+function quarantineView() {
+  const authorised = roleAllows(state.bootstrap?.identity?.role, "quarantine");
+  return shell(`
+    ${pageHeader("Quarantine", "Review failures, retry eligible actions, or close obsolete items with a recorded reason.",
+      `<button class="button secondary" data-action="load-quarantine">Refresh</button>
+       ${authorised ? `<button class="button secondary" data-action="tidy-quarantine" ${state.quarantineBusy.has("tidy") ? "disabled" : ""}>Review and tidy</button>` : ""}`)}
+    <section class="panel">
+      <div class="quarantine-filters">
+        <button class="button ${state.quarantineStatus === "active" ? "primary" : "secondary"}" data-quarantine-status="active">Active</button>
+        <button class="button ${state.quarantineStatus === "history" ? "primary" : "secondary"}" data-quarantine-status="history">History</button>
+        <small>Up to 500 records; history follows retention.</small>
+      </div>
+      ${state.quarantine.length ? `<div class="quarantine-list">
+        ${state.quarantine.map((item) => {
+          const busy = state.quarantineBusy.has(item.id);
+          const active = ["quarantined", "replay_pending"].includes(item.status);
+          return `<article>
+          <div>
+            ${statusPill(item.status, `Quarantine status: ${titleCase(item.status || "unknown")}`)}
+            <span class="channel-label">${escapeHtml(titleCase(item.failure_class || "unknown"))}</span>
+            <h3>${escapeHtml(item.action_type || item.source_type)}</h3>
+            <p>${escapeHtml(quarantineSummary(item))}</p>
+            <small>${escapeHtml(formatDateTime(item.created_at))} · ${Number(item.attempts || 0)} attempts · ${escapeHtml(titleCase(item.action_status || item.status))}</small>
+            ${active && item.replayBlockReason ? `<p>${escapeHtml(item.replayBlockReason)}</p>` : ""}
+            <details><summary>Technical details</summary><pre>${escapeHtml(item.error_message || "")}</pre></details>
+            ${!active && item.metadata?.resolutionReason ? `<p>${escapeHtml(item.metadata.resolutionReason)}</p>` : ""}
+          </div>
+          <div>
+            ${item.conversation_id ? `<button class="button secondary" data-conversation-id="${escapeHtml(item.conversation_id)}">Context</button>` : ""}
+            ${authorised && active ? `
+              <button class="button primary" data-replay-id="${escapeHtml(item.id)}" ${busy || item.replayAllowed !== true ? "disabled" : ""}>Retry action</button>
+              <button class="button secondary" data-resolve-quarantine-id="${escapeHtml(item.id)}" ${busy || item.canResolve !== true ? "disabled" : ""}>Resolve</button>
+              <button class="button secondary" data-dismiss-quarantine-id="${escapeHtml(item.id)}" ${busy || item.canResolve !== true ? "disabled" : ""}>Dismiss</button>` : ""}
+          </div>
+        </article>`;
+        }).join("")}
       </div>` : emptyState(state.quarantineStatus === "history" ? "No history" : "Quarantine is clear", "No matching classified failures.")}
     </section>
   `);
