@@ -136,6 +136,7 @@ const state = {
   metricsLoadedAt: null,
   intelligenceDigest: null,
   intelligenceDigestUnavailable: false,
+  intelligenceDigestError: null,
   socialStatus: null,
   providerHealth: null,
   monitoringUnavailable: false,
@@ -889,6 +890,7 @@ function analyticsView() {
   const digest = state.intelligenceDigest;
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : "Unavailable";
   const digestMessage = state.intelligenceDigestUnavailable ? "Unavailable from this AIMS backend version."
+    : state.intelligenceDigestError ? state.intelligenceDigestError
     : !digest ? "Digest has not been loaded."
     : digest.enabled !== true ? "Capture is disabled. Counts are unavailable, not zero." : "Observe-only summary.";
   const digestValues = digest?.enabled === true ? [
@@ -2173,12 +2175,14 @@ async function loadMetrics() {
     const metricsResult = await client.metrics();
     state.metrics = readCommsMetrics(metricsResult);
     state.intelligenceDigestUnavailable = false;
+    state.intelligenceDigestError = null;
     try {
       const digestResult = await client.intelligenceDigest();
       state.intelligenceDigest = digestResult.digest;
-    } catch {
+    } catch (error) {
       state.intelligenceDigest = null;
-      state.intelligenceDigestUnavailable = true;
+      if (error?.status === 404) state.intelligenceDigestUnavailable = true;
+      else state.intelligenceDigestError = error?.message || "Intelligence digest could not be loaded.";
     }
     state.metricsLoadedAt = new Date().toISOString();
   } catch (error) {
