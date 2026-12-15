@@ -917,14 +917,13 @@ function analyticsView() {
     ${header}${notice}
     <p>Reporting window: ${escapeHtml(formatDateTime(metrics.period?.from))} – ${escapeHtml(formatDateTime(metrics.period?.to))}.
       Loaded ${escapeHtml(formatDateTime(state.metricsLoadedAt))}.</p>
-    <div class="metric-grid">
-      ${summaryCard("Conversation volume", metrics.conversations, "Window", "blue")}
-      ${summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan")}
-      ${summaryCard("Resolved conversations", metrics.resolved, "Created this window", "green")}
-      ${summaryCard("Quarantine events", metrics.failureCount, "This window", "red")}
-      ${summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green")}
-      ${summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue")}
-    </div>
+    ${staticMarkup("metric-grid",
+      summaryCard("Conversation volume", metrics.conversations, "Window", "blue"),
+      summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan"),
+      summaryCard("Resolved conversations", metrics.resolved, "Created this window", "green"),
+      summaryCard("Quarantine events", metrics.failureCount, "This window", "red"),
+      summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green"),
+      summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue"))}
     ${staticMarkup("analytics-volume", metrics.channels.map(({ channel, count }) => `<div>
       <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
     </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
