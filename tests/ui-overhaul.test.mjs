@@ -311,3 +311,15 @@ test('embedded mobile navigation keeps icon buttons available instead of selecto
   assert.doesNotMatch(styles, /\.layout\.embedded \.embedded-nav-scroll,\s*\.layout\.embedded \.embedded-inbox-subnav-scroll\s*\{[^}]*display:\s*none/)
   assert.match(app, /<button class="embedded-notification-button"/)
 })
+
+
+test('intelligence digest client and view keep disabled, unavailable and measured states distinct', async () => {
+  const api = await readFile(new URL('../packages/api-client/index.js', import.meta.url), 'utf8')
+  const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
+  const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
+  assert.match(api, /intelligenceDigest\(query = \{\}\).*\/intelligence\/digest/)
+  assert.match(app, /Capture is disabled\. Counts are unavailable, not zero\./)
+  assert.match(app, /Unavailable from this AIMS backend version\./)
+  assert.match(app, /expired without signal/)
+  assert.match(html, /id="intelligence-digest"/)
+})
