@@ -272,7 +272,6 @@ test('compact inbox preserves distinct indicators and avoids duplicate channel l
   assert.match(app, /priorityPill\(row\.priority_label\)[\s\S]*statusPill\(row\.operational_status\)/)
   const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
   assert.match(html, /<template id="queue-card">[\s\S]*class="queue-card-lamps"[\s\S]*\{\{5\}\}[\s\S]*\{\{6\}\}/)
-  const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
   assert.match(html, /class="comms-indicator-key"/)
   assert.match(app, /getElementById\("comms-indicator-key"\)\.innerHTML/)
   assert.match(app, /state.queueLoadedAt = new Date\(\).toISOString\(\)/)
