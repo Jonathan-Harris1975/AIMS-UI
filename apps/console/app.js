@@ -926,14 +926,11 @@ function analyticsView() {
     ${staticMarkup("analytics-autonomy", countList(metrics.autonomy,
       (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`))}
     ${staticMarkup("intelligence-digest", escapeHtml(digestMessage), ...digestValues)}
-    <section class="panel analytics-panel">
-      ${staticMarkup("newsletter-header")}
-      ${countList(metrics.newsletter, (row) => titleCase(row.outcome))}
-      ${staticMarkup("newsletter-note")}
-      ${metrics.newsletterRequests
+    ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
+      countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
+      metrics.newsletterRequests
         ? countList(Object.entries(metrics.newsletterRequests).map(([outcome, count]) => ({ outcome, count })), (row) => titleCase(row.outcome))
-        : '<p>Request counters unavailable.</p>'}
-    </section>
+        : '<p>Request counters unavailable.</p>')}
     ${staticMarkup("worker-health", escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown")),
       escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt)),
       (metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}): ${escapeHtml(titleCase(worker.status))}</li>`).join(""))}
