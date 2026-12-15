@@ -878,15 +878,13 @@ function quarantineView() {
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
-  const model = state.intelligenceState || {};
-  const reflection = model.reflectionReport || {};
+  const m = state.intelligenceState || {}, r = m.reflectionReport || {};
   const selfModelPanel = staticMarkup("intelligence-self-model", ...[
-    model.competence?.proven, model.competence?.insufficientData, model.competence?.degraded,
-    model.capabilities?.capabilities?.filter((item) => item.configured).length,
-    model.attribution?.available ? "Available" : model.attribution?.status,
-    reflection.generatedAt && formatDateTime(reflection.generatedAt),
-    reflection.scorecard?.passed, reflection.scorecard?.total, reflection.operatorCorrections,
-  ].map(escapeHtml));
+    m.competence?.proven, m.competence?.insufficientData, m.competence?.degraded,
+    m.capabilities?.capabilities?.filter((x) => x.configured).length,
+    m.attribution?.available ? "Available" : m.attribution?.status,
+    r.scorecard?.passed, r.scorecard?.total,
+  ].map((v) => escapeHtml(v ?? "Unavailable")));
   const digestMessage = state.intelligenceDigestError ? escapeHtml(state.intelligenceDigestError)
     : staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable" : `digest-${!digest ? "not-loaded" : digest.enabled ? "observe-only" : "disabled"}`);
   const digestTemplate = digest?.enabled ? "intelligence-digest" : "intelligence-digest-empty";
