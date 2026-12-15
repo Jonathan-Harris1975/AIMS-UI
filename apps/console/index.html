@@ -550,7 +550,21 @@
       <header class="panel-header"><div><strong>Volume by channel</strong><span>Window share</span></div></header>
       <div class="analytics-bars">{{0}}</div>
     </section></template>
-    <template id="queue-table-head"><thead><tr><th>Conversation</th><th>Channel</th><th>Type</th><th>Priority</th><th>Status</th><th>Age</th><th>Owner</th><th>AI</th><th><span class="sr-only">Open</span></th></tr></thead></template>
+    <template id="queue-table-row">
+<tr data-conversation-id="{{0}}" tabindex="0" aria-label="Open conversation with {{1}}">
+  <td><div class="conversation-cell">
+    <div class="channel-avatar channel-{{2}}">{{3}}</div>
+    <div><strong>{{1}}</strong><span>{{4}}</span><small>{{5}}{{6}}</small></div>
+  </div></td>
+  <td><span class="channel-label channel-label-{{2}}">{{7}}</span></td>
+  <td>{{8}}</td><td>{{9}}</td><td>{{10}}</td>
+  <td><span class="age {{11}}">{{12}}</span></td>
+  <td><span class="owner">{{13}}</span></td>
+  <td><span class="ai-state risk-{{14}}">{{15}}</span></td>
+  <td><button class="row-arrow" data-conversation-id="{{0}}" aria-label="Open conversation">{{16}}</button></td>
+</tr>
+  </template>
+  <template id="queue-table-head"><thead><tr><th>Conversation</th><th>Channel</th><th>Type</th><th>Priority</th><th>Status</th><th>Age</th><th>Owner</th><th>AI</th><th><span class="sr-only">Open</span></th></tr></thead></template>
   <template id="queue-card">
 <button type="button" class="queue-card" data-conversation-id="{{0}}">
   <span class="queue-card-head">
