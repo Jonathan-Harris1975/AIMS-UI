@@ -881,12 +881,16 @@ function analyticsView() {
   const digest = state.intelligenceDigest;
   const selfModel = state.intelligenceState;
   const competence = selfModel?.competence || {};
+  const configuredCapabilities = selfModel?.capabilities?.capabilities?.filter((item) => item.configured === true).length;
+  const attributionState = selfModel?.attribution?.available === true ? "available" : selfModel?.attribution?.status || "unavailable";
   const selfModelPanel = selfModel
     ? staticMarkup("intelligence-self-model", escapeHtml(titleCase(selfModel.mode || "unknown")),
       Number.isSafeInteger(competence.proven) ? competence.proven : "Unavailable",
       Number.isSafeInteger(competence.insufficientData) ? competence.insufficientData : "Unavailable",
       Number.isSafeInteger(competence.degraded) ? competence.degraded : "Unavailable",
-      escapeHtml(titleCase(selfModel.workers?.overall || "unavailable")))
+      escapeHtml(titleCase(selfModel.workers?.overall || "unavailable")),
+      Number.isSafeInteger(configuredCapabilities) ? configuredCapabilities : "Unavailable",
+      escapeHtml(titleCase(attributionState)))
     : staticMarkup("intelligence-self-model-unavailable");
   const reflection = state.intelligenceReflection;
   const reflectionPanel = reflection
