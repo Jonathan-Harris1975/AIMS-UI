@@ -157,7 +157,6 @@ function updateCommsNotifications(next) {
   state.notifications = next;
 }
 
-// Static artwork lives in HTML templates.
 const icons = Object.fromEntries([...document.querySelector("#console-icons").content.querySelectorAll("svg[data-icon]")]
   .map(icon => [icon.dataset.icon, icon.outerHTML]));
 
