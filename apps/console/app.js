@@ -887,13 +887,15 @@ function quarantineView() {
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
-  const digestMessage = state.intelligenceDigestError || staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable"
-    : !digest ? "digest-not-loaded" : digest.enabled ? "digest-observe-only" : "digest-disabled");
+  const digestMessage = state.intelligenceDigestError
+    ? escapeHtml(state.intelligenceDigestError)
+    : staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable"
+      : !digest ? "digest-not-loaded" : digest.enabled ? "digest-observe-only" : "digest-disabled");
   const digestValues = digest?.enabled ? [
     digest.handled?.total, digest.outcomes?.total, digest.attribution?.pending, digest.attribution?.observed,
     digest.attribution?.expired_no_signal, digest.attribution?.confounded, digest.attribution?.missing,
     digest.corrections?.total, digest.learnedChanges?.state, digest.cost?.state,
-  ].map((v, i) => i > 7 ? escapeHtml(v || "Unavailable") : Number.isSafeInteger(v) && v >= 0 ? v : "Unavailable") : [];
+  ].map((v, i) => i > 7 ? escapeHtml(v || "Unavailable") : Number.isSafeInteger(v) && v >= 0 ? v : "Unavailable") : null;
   const header = pageHeader(
     "Analytics",
     "Response, resolution, automation and failures",
@@ -923,7 +925,8 @@ function analyticsView() {
     </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
     ${staticMarkup("analytics-autonomy", countList(metrics.autonomy,
       (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`))}
-    ${staticMarkup("intelligence-digest", escapeHtml(digestMessage), ...digestValues)}
+    ${digestValues ? staticMarkup("intelligence-digest", digestMessage, ...digestValues)
+      : staticMarkup("intelligence-digest-empty", digestMessage)}
     ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
       countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
       metrics.newsletterRequests
