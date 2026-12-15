@@ -145,7 +145,7 @@ test("analytics view distinguishes disabled collection and every attribution sta
   assert.match(harness.screen.html, /Missing: 0/);
   assert.match(harness.screen.html, /Configured capabilities · 1/);
   assert.match(harness.screen.html, /Attribution capture: Available/);
-  assert.match(harness.screen.html, /Safety replay: 7 \/ 7 passed/);
+  assert.match(harness.screen.html, /Weekly deterministic safety replay: 7 \/ 7 passed/);
   const disabled = envelope();
   harness.context.client.metrics = async () => disabled;
   harness.context.client.intelligenceDigest = async () => ({ digest: { enabled: false } });
