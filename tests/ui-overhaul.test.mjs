@@ -268,8 +268,10 @@ test('compact inbox preserves distinct indicators and avoids duplicate channel l
   const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
   const css = await readFile(new URL('../apps/console/styles.css', import.meta.url), 'utf8')
   assert.match(app, /interactionLabel\(row\) !== channelLabel\(row.channel\)/)
-  assert.match(app, /class="queue-card-lamps"[^\n]*priorityPill[^\n]*statusPill/)
+  assert.match(app, /staticMarkup\("queue-card"/)
+  assert.match(app, /priorityPill\(row\.priority_label\)[\s\S]*statusPill\(row\.operational_status\)/)
   const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
+  assert.match(html, /<template id="queue-card">[\s\S]*class="queue-card-lamps"[\s\S]*\{\{5\}\}[\s\S]*\{\{6\}\}/)
   assert.match(html, /class="comms-indicator-key"/)
   assert.match(app, /getElementById\("comms-indicator-key"\)\.innerHTML/)
   assert.match(app, /state.queueLoadedAt = new Date\(\).toISOString\(\)/)
@@ -277,6 +279,46 @@ test('compact inbox preserves distinct indicators and avoids duplicate channel l
   assert.match(css, /\.quick-filter, \.filter-disclosure > summary \{ min-height: 44px/)
 })
 
+
+test('queue table row renders its complete accessible template contract', async () => {
+  const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
+  const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
+  const source = app.slice(app.indexOf('function queueTable('), app.indexOf('function dashboardView()'))
+  assert.match(source, /staticMarkup\("queue-table-row"/)
+  const template = html.match(/<template id="queue-table-row">([\s\S]*?)<\/template>/)[1]
+  assert.deepEqual([...new Set([...template.matchAll(/\{\{(\d+)\}\}/g)].map(([, slot]) => Number(slot)))].sort((a, b) => a - b),
+    Array.from({ length: 17 }, (_, i) => i))
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char])
+  const staticMarkup = (id, ...values) => id === 'queue-table-row'
+    ? template.replace(/\{\{(\d+)\}\}/g, (_, slot) => values[Number(slot)] ?? '')
+    : ''
+  const render = new Function(
+    'emptyState', 'staticMarkup', 'escapeHtml', 'channelLabel', 'formatRelativeTime',
+    'interactionLabel', 'priorityPill', 'statusPill', 'secondsToAge', 'titleCase', 'icons',
+    `return (${source})`,
+  )(
+    () => '', staticMarkup, escapeHtml, (value) => value, () => 'yesterday',
+    () => 'reply', () => '<span>High priority</span>', () => '<span>Open status</span>',
+    () => '100s', (value) => value[0].toUpperCase() + value.slice(1), { arrow: '<svg aria-hidden="true"></svg>' },
+  )
+  const rendered = render([{
+    id: 'conversation-1', display_name: 'Pat <contact>', primary_email: '', channel: 'email',
+    subject: 'Subject', summary_text: 'Summary <text>', last_auto_sent_at: '2026-12-14T10:00:00Z',
+    priority_label: 'high', operational_status: 'open', response_overdue: true, age_seconds: 100,
+    owner_type: 'automation', owner_id: null, risk_level: 'high', intent: 'sales',
+  }], 1, true)
+  assert.match(rendered, /aria-label="Open conversation with Pat &lt;contact&gt;"/)
+  assert.match(rendered, /<small>Summary &lt;text&gt; · Sent automatically yesterday<\/small>/)
+  assert.match(rendered, /High priority/)
+  assert.match(rendered, /Open status/)
+  assert.match(rendered, /class="age overdue">100s/)
+  assert.match(rendered, /class="owner"><i>A<\/i>Automated/)
+  assert.match(rendered, /class="ai-state risk-high">Sales/)
+  assert.match(rendered, /class="row-arrow" data-conversation-id="conversation-1"/)
+  assert.match(rendered, /<svg aria-hidden="true"><\/svg>/)
+})
 
 test('inert templates cannot shadow their own live rendered IDs', async () => {
   const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
@@ -308,4 +350,16 @@ test('embedded mobile navigation keeps icon buttons available instead of selecto
   assert.match(styles, /\.embedded-nav-scroll, \.embedded-inbox-subnav-scroll \{ display: flex;/)
   assert.doesNotMatch(styles, /\.layout\.embedded \.embedded-nav-scroll,\s*\.layout\.embedded \.embedded-inbox-subnav-scroll\s*\{[^}]*display:\s*none/)
   assert.match(app, /<button class="embedded-notification-button"/)
+})
+
+
+test('intelligence digest client and view keep disabled, unavailable and measured states distinct', async () => {
+  const api = await readFile(new URL('../packages/api-client/index.js', import.meta.url), 'utf8')
+  const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
+  const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
+  assert.match(api, /intelligenceDigest\(query = \{\}\).*\/intelligence\/digest/)
+  assert.match(html, /Capture is disabled\. Counts are unavailable, not zero\./)
+  assert.match(html, /Unavailable from this AIMS backend version\./)
+  assert.match(html, /Expired without signal/)
+  assert.match(html, /id="intelligence-digest"/)
 })

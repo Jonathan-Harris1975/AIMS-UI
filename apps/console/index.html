@@ -91,15 +91,15 @@
             </div>
           </article>
   </template>
-  <template id="intelligence-correction-form">
-    <form class="intelligence-correction-form" data-correction-conversation="{{0}}">
+  <template id="intelligence-correction-panel">
+<section class="panel detail-card"><header><strong>Operator correction</strong><span>Records a fixed reason against the latest linked AIMS decision.</span></header>
+<form class="intelligence-correction-form" data-correction-conversation="{{0}}">
       <p>Record a correction for the latest linked decision in this conversation.</p>
       <label>Reason<select name="category" required><option value="factual">Factual</option><option value="tone">Tone</option><option value="policy">Policy</option><option value="timing">Timing</option><option value="overreach">Overreach</option><option value="underreach">Underreach</option></select></label>
       <label>Change<select name="correctionType" required><option value="edited">Edited</option><option value="retracted">Retracted</option><option value="overridden">Overridden</option></select></label>
       <button class="button secondary" type="submit">Record correction</button>
-    </form>
+    </form></section>
   </template>
-  <template id="intelligence-correction-panel"><section class="panel detail-card"><header><strong>Operator correction</strong><span>Records the reason category.</span></header>{{0}}</section></template>
   <template id="dashboard-health">
 <div class="dashboard-health" role="status" title="{{0}}">{{1}}
 <span><strong>Channel monitoring</strong><span class="sr-only">{{0}}</span>
@@ -322,13 +322,15 @@
         <button class="button primary" data-action="book-feature-dispatch-once" data-slot-0="">Process one authorised outbox item</button>
       </div>
   </template>
+  <template id="newsletter-panel"><section class="panel analytics-panel">
+    {{0}}{{1}}{{2}}{{3}}
+  </section></template>
   <template id="newsletter-header">
       <header class="panel-header"><div><strong>Newsletter confirmation</strong><span>SMTP acceptance and confirmed consent are separate outcomes.</span></div></header>
   </template>
   <template id="newsletter-note">
       <p>Signup request counters are cumulative for the backend state file, outside this reporting window.</p>
   </template>
-  <template id="intel"><section class="panel"><strong>Intelligence · observe-only</strong><p>{{0}}</p></section></template>
   <template id="outreach-reply-unavailable">No authorised Outreach reply.</template>
   <template id="outreach-reply-pin"><input type="hidden" id="outreach-reply-turn" name="outreachReplyMessageId" value="{{0}}"></template>
   <template id="workspace-draft-button"><button class="button secondary compact" type="button" id="use-draft">Use AI draft</button></template>
@@ -515,5 +517,69 @@
       {{12}}
 </div>
   </template>
-</body>
+  <template id="settings-display"><section class="panel settings-card"><h3>Display</h3>
+<label><input type="checkbox" data-density-toggle {{0}}> Comfortable spacing</label></section></template>
+    <template id="digest-unavailable">Unavailable from this AIMS backend version.</template>
+    <template id="digest-not-loaded">Digest has not been loaded.</template>
+    <template id="digest-observe-only">Observe-only summary.</template>
+    <template id="digest-disabled">Capture is disabled. Counts are unavailable, not zero.</template>
+    <template id="analytics-loading"><section class="panel"><p role="status">Loading metrics…</p></section></template>
+  <template id="analytics-previous-error"><p role="alert">{{0}} Previous results are shown below.</p></template>
+  <template id="analytics-initial-error"><section class="panel"><p role="alert">{{0}} Select Refresh metrics to retry.</p></section></template>
+  <template id="analytics-not-loaded"><section class="panel"><p>Metrics have not been loaded.</p></section></template>
+  <template id="analytics-period"><p>Reporting window: {{0}} – {{1}}. Loaded {{2}}.</p></template>
+    <template id="analytics-autonomy"><section class="panel analytics-panel">
+      <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
+      {{0}}
+    </section></template>
+    <template id="intelligence-digest-empty"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Intelligence digest</strong><span>Seven-day observe-only summary</span></div></header><p>{{0}}</p></section></template>
+    <template id="intelligence-digest"><section class="panel analytics-panel">
+      <header class="panel-header"><div><strong>Intelligence digest</strong><span>Seven-day observe-only summary</span></div></header>
+      <p>{{0}}</p><ul>
+        <li>Handled: {{1}}</li><li>Outcomes: {{2}}</li><li>Pending: {{3}}</li><li>Observed: {{4}}</li>
+        <li>Expired without signal: {{5}}</li><li>Confounded: {{6}}</li><li>Missing: {{7}}</li>
+        <li>Corrections: {{8}}</li><li>Learning: {{9}}</li><li>Cost: {{10}}</li>
+      </ul>
+    </section></template>
+    <template id="metric-grid"><div class="metric-grid">{{0}}{{1}}{{2}}{{3}}{{4}}{{5}}</div></template>
+    <template id="worker-health"><section class="panel analytics-panel">
+      <header class="panel-header"><div><strong>Worker health</strong><span>Latest heartbeat (not windowed).</span></div></header>
+      <p>{{0}} · Checked {{1}}</p><ul>{{2}}</ul>
+    </section></template>
+    <template id="analytics-volume"><section class="panel analytics-panel">
+      <header class="panel-header"><div><strong>Volume by channel</strong><span>Window share</span></div></header>
+      <div class="analytics-bars">{{0}}</div>
+    </section></template>
+    <template id="queue-table-row">
+<tr data-conversation-id="{{0}}" tabindex="0" aria-label="Open conversation with {{1}}">
+  <td><div class="conversation-cell">
+    <div class="channel-avatar channel-{{2}}">{{3}}</div>
+    <div><strong>{{1}}</strong><span>{{4}}</span><small>{{5}}{{6}}</small></div>
+  </div></td>
+  <td><span class="channel-label channel-label-{{2}}">{{7}}</span></td>
+  <td>{{8}}</td><td>{{9}}</td><td>{{10}}</td>
+  <td><span class="age {{11}}">{{12}}</span></td>
+  <td><span class="owner">{{13}}</span></td>
+  <td><span class="ai-state risk-{{14}}">{{15}}</span></td>
+  <td><button class="row-arrow" data-conversation-id="{{0}}" aria-label="Open conversation">{{16}}</button></td>
+</tr>
+  </template>
+  <template id="queue-table-head"><thead><tr><th>Conversation</th><th>Channel</th><th>Type</th><th>Priority</th><th>Status</th><th>Age</th><th>Owner</th><th>AI</th><th><span class="sr-only">Open</span></th></tr></thead></template>
+  <template id="queue-card">
+<button type="button" class="queue-card" data-conversation-id="{{0}}">
+  <span class="queue-card-head">
+    <span class="channel-avatar channel-{{1}}">{{2}}</span>
+    <span class="queue-card-title"><strong>{{3}}</strong><span>{{4}}</span></span>
+    <span class="queue-card-lamps"><span>Priority</span>{{5}}<span>Status</span>{{6}}</span>
+  </span>
+  <span class="queue-card-tags"><span class="channel-label channel-label-{{1}}">{{7}}</span>
+    {{8}}{{9}}</span>
+  <span class="queue-card-meta">
+    <span><b>Response</b>{{10}}{{11}}</span>
+    <span><b>Owner</b>{{12}}</span>
+    <span><b>AI</b>{{13}}</span>
+  </span>
+</button>
+  </template>
+  </body>
 </html>

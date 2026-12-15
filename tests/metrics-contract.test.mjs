@@ -65,7 +65,11 @@ async function analyticsHarness(client) {
   const helper = app.slice(app.indexOf("function staticMarkup("), app.indexOf("function emptyState("));
   const view = app.slice(app.indexOf("function analyticsView()"), app.indexOf("function manualMailView()"));
   const load = app.slice(app.indexOf("async function loadMetrics()"), app.indexOf("async function updateWorkspaceStatus("));
-  const state = { metrics: null, intelligenceMetrics: null, metricsLoading: false, metricsError: null, metricsLoadedAt: null };
+  client.intelligenceDigest ||= async () => { throw Object.assign(new Error("Digest route missing"), { status: 404 }); };
+  const state = {
+    metrics: null, intelligenceMetrics: null, metricsLoading: false, metricsError: null, metricsLoadedAt: null,
+    intelligenceDigest: null, intelligenceDigestUnavailable: false, intelligenceDigestError: null,
+  };
   const screen = { html: "" };
   const context = {
     state, client, readCommsMetrics, escapeHtml, formatDateTime, titleCase,
@@ -112,21 +116,30 @@ test("real analytics view renders AIMS data and shows loading, stale refresh and
 
 test("analytics view distinguishes disabled collection and every attribution state", async () => {
   const active = envelope();
-  active.intelligenceSummary = "pending: 1, observed: 0, expired_no_signal: 0, confounded: 0, missing: 0";
   const harness = await analyticsHarness({
     metrics: async () => active,
+    intelligenceDigest: async () => ({ digest: {
+      enabled: true, collection: "active",
+      handled: { total: 1 }, outcomes: { total: 0 },
+      attribution: { pending: 1, observed: 0, expired_no_signal: 0, confounded: 0, missing: 0 },
+      corrections: { total: 0 }, learnedChanges: { state: "not_active" }, cost: { state: "not_recorded" },
+    } }),
   });
   await harness.context.loadMetrics();
-  assert.match(harness.screen.html, /Intelligence · observe-only/);
-  assert.match(harness.screen.html, /pending: 1/);
-  assert.match(harness.screen.html, /observed: 0/);
-  assert.match(harness.screen.html, /expired_no_signal: 0/);
-  assert.match(harness.screen.html, /confounded: 0/);
-  assert.match(harness.screen.html, /missing: 0/);
+  assert.match(harness.screen.html, /Intelligence digest/);
+  assert.match(harness.screen.html, /Pending: 1/);
+  assert.match(harness.screen.html, /Observed: 0/);
+  assert.match(harness.screen.html, /Expired without signal: 0/);
+  assert.match(harness.screen.html, /Confounded: 0/);
+  assert.match(harness.screen.html, /Missing: 0/);
   const disabled = envelope();
-  disabled.intelligenceSummary = "Disabled";
   harness.context.client.metrics = async () => disabled;
+  harness.context.client.intelligenceDigest = async () => ({ digest: { enabled: false } });
   await harness.context.loadMetrics();
-  assert.match(harness.screen.html, /Disabled/);
-  assert.match(harness.screen.html, /Disabled/);
+  assert.match(harness.screen.html, /Capture is disabled/);
+  assert.match(harness.screen.html, /Counts are unavailable, not zero/);
+  harness.context.client.intelligenceDigest = async () => { throw Object.assign(new Error("Gateway unavailable"), { status: 502 }); };
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html, /Gateway unavailable/);
+  assert.doesNotMatch(harness.screen.html, /Unavailable from this AIMS backend version/);
 });

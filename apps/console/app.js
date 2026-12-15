@@ -134,6 +134,9 @@ const state = {
   metricsLoading: false,
   metricsError: null,
   metricsLoadedAt: null,
+  intelligenceDigest: null,
+  intelligenceDigestUnavailable: false,
+  intelligenceDigestError: null,
   socialStatus: null,
   providerHealth: null,
   monitoringUnavailable: false,
@@ -154,7 +157,6 @@ function updateCommsNotifications(next) {
   state.notifications = next;
 }
 
-// Static artwork is parsed once with the document, not embedded in the executable bundle.
 const icons = Object.fromEntries([...document.querySelector("#console-icons").content.querySelectorAll("svg[data-icon]")]
   .map(icon => [icon.dataset.icon, icon.outerHTML]));
 
@@ -567,71 +569,50 @@ function queueTable(rows = queueRows(), limit = 50, compact = false) {
   return `
     <div class="queue-wrap">
       <table class="queue-table ${compact ? "queue-table-compact" : ""}">
-        <thead><tr><th>Conversation</th><th>Channel</th><th>Type</th><th>Priority</th><th>Status</th><th>Age</th><th>Owner</th><th>AI</th><th><span class="sr-only">Open</span></th></tr></thead>
+${staticMarkup("queue-table-head")}
         <tbody>
-          ${visible.map((row) => `
-            <tr data-conversation-id="${escapeHtml(row.id)}" tabindex="0" aria-label="Open conversation with ${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}">
-              <td><div class="conversation-cell">
-                <div class="channel-avatar channel-${escapeHtml(row.channel)}">
-                  ${escapeHtml(channelLabel(row.channel).charAt(0))}
-                </div>
-                <div>
-                  <strong>${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}</strong>
-                  <span>${escapeHtml(row.subject || row.summary_text || "Conversation")}</span>
-                  <small>${escapeHtml(row.summary_text || "")}${row.last_auto_sent_at
-                    ? ` · Sent automatically ${escapeHtml(formatRelativeTime(row.last_auto_sent_at))}`
-                    : ""}</small>
-                </div>
-              </div></td>
-              <td><span class="channel-label channel-label-${escapeHtml(row.channel)}">${escapeHtml(channelLabel(row.channel))}</span></td>
-              <td>${interactionLabel(row) === channelLabel(row.channel) ? "—"
-                : `<span class="interaction-label">${escapeHtml(interactionLabel(row))}</span>`}</td>
-              <td>${priorityPill(row.priority_label)}</td>
-              <td>${statusPill(row.operational_status)}</td>
-              <td><span class="age ${row.response_overdue ? "overdue" : ""}">${escapeHtml(secondsToAge(row.age_seconds))}</span></td>
-              <td><span class="owner">${row.owner_type === "person"
-                ? `<i>H</i>Human assigned`
-                : row.owner_type === "automation"
-                  ? `<i>A</i>Automated`
-                  : row.owner_id
-                    ? `<i>${escapeHtml(row.owner_id.charAt(0).toUpperCase())}</i>Assigned`
-                    : "Unassigned"}</span></td>
-              <td><span class="ai-state risk-${escapeHtml(row.risk_level || "unknown")}">${escapeHtml(titleCase(row.intent || "Unanalysed"))}</span></td>
-              <td><button class="row-arrow" data-conversation-id="${escapeHtml(row.id)}" aria-label="Open conversation">${icons.arrow}</button></td>
-            </tr>
-          `).join("")}
+          ${visible.map((row) => staticMarkup("queue-table-row",
+            escapeHtml(row.id),
+            escapeHtml(row.display_name || row.primary_email || "Unknown contact"),
+            escapeHtml(row.channel),
+            escapeHtml(channelLabel(row.channel).charAt(0)),
+            escapeHtml(row.subject || row.summary_text || "Conversation"),
+            escapeHtml(row.summary_text || ""),
+            row.last_auto_sent_at ? ` · Sent automatically ${escapeHtml(formatRelativeTime(row.last_auto_sent_at))}` : "",
+            escapeHtml(channelLabel(row.channel)),
+            interactionLabel(row) === channelLabel(row.channel) ? "—" : `<span class="interaction-label">${escapeHtml(interactionLabel(row))}</span>`,
+            priorityPill(row.priority_label),
+            statusPill(row.operational_status),
+            row.response_overdue ? "overdue" : "",
+            escapeHtml(secondsToAge(row.age_seconds)),
+            row.owner_type === "person" ? "<i>H</i>Human assigned"
+              : row.owner_type === "automation" ? "<i>A</i>Automated"
+                : row.owner_id ? `<i>${escapeHtml(row.owner_id.charAt(0).toUpperCase())}</i>Assigned` : "Unassigned",
+            escapeHtml(row.risk_level || "unknown"),
+            escapeHtml(titleCase(row.intent || "Unanalysed")),
+            icons.arrow,
+          )).join("")}
         </tbody>
       </table>
       <div class="queue-cards" aria-label="Conversations">
-        ${visible.map((row) => `
-          <button type="button" class="queue-card" data-conversation-id="${escapeHtml(row.id)}">
-            <span class="queue-card-head">
-              <span class="channel-avatar channel-${escapeHtml(row.channel)}">${escapeHtml(channelLabel(row.channel).charAt(0))}</span>
-              <span class="queue-card-title">
-                <strong>${escapeHtml(row.display_name || row.primary_email || "Unknown contact")}</strong>
-                <span>${escapeHtml(row.subject || row.summary_text || "Conversation")}</span>
-              </span>
-            <span class="queue-card-lamps"><span>Priority</span>${priorityPill(row.priority_label)}<span>Status</span>${statusPill(row.operational_status)}</span>
-            </span>
-            <span class="queue-card-tags">
-              <span class="channel-label channel-label-${escapeHtml(row.channel)}">
-                ${escapeHtml(channelLabel(row.channel))}
-              </span>
-              ${interactionLabel(row) !== channelLabel(row.channel)
-                ? `<span class="interaction-label">${escapeHtml(interactionLabel(row))}</span>` : ""}
-              ${row.last_auto_sent_at ? statusPill("auto-sent", "Delivery: Auto-sent") : ""}
-            </span>
-            <span class="queue-card-meta">
-              <span><b>Response</b>${escapeHtml(row.response_due_at
-                ? formatDateTime(row.response_due_at)
-                : secondsToAge(row.age_seconds))}${row.response_overdue ? ` <em>Overdue</em>` : ""}</span>
-              <span><b>Owner</b>${row.owner_type === "person"
-                ? "Human assigned"
-                : row.owner_type === "automation" ? "Automated" : row.owner_id ? "Assigned" : "Unassigned"}</span>
-              <span><b>AI</b>${escapeHtml(titleCase(row.intent || "Unanalysed"))}</span>
-            </span>
-          </button>
-        `).join("")}
+        ${visible.map((row) => staticMarkup("queue-card",
+          escapeHtml(row.id),
+          escapeHtml(row.channel),
+          escapeHtml(channelLabel(row.channel).charAt(0)),
+          escapeHtml(row.display_name || row.primary_email || "Unknown contact"),
+          escapeHtml(row.subject || row.summary_text || "Conversation"),
+          priorityPill(row.priority_label),
+          statusPill(row.operational_status),
+          escapeHtml(channelLabel(row.channel)),
+          interactionLabel(row) !== channelLabel(row.channel)
+            ? `<span class="interaction-label">${escapeHtml(interactionLabel(row))}</span>` : "",
+          row.last_auto_sent_at ? statusPill("auto-sent", "Delivery: Auto-sent") : "",
+          escapeHtml(row.response_due_at ? formatDateTime(row.response_due_at) : secondsToAge(row.age_seconds)),
+          row.response_overdue ? " <em>Overdue</em>" : "",
+          row.owner_type === "person" ? "Human assigned"
+            : row.owner_type === "automation" ? "Automated" : row.owner_id ? "Assigned" : "Unassigned",
+          escapeHtml(titleCase(row.intent || "Unanalysed")),
+        )).join("")}
       </div>
     </div>
   `;
@@ -895,56 +876,53 @@ function quarantineView() {
 
 function analyticsView() {
   const metrics = state.metrics;
+  const digest = state.intelligenceDigest;
+  const digestMessage = state.intelligenceDigestError ? escapeHtml(state.intelligenceDigestError)
+    : staticMarkup(state.intelligenceDigestUnavailable ? "digest-unavailable" : `digest-${!digest ? "not-loaded" : digest.enabled ? "observe-only" : "disabled"}`);
+  const digestTemplate = digest?.enabled ? "intelligence-digest" : "intelligence-digest-empty";
+  const digestValues = digest?.enabled ? [
+    digest.handled?.total, digest.outcomes?.total, digest.attribution?.pending, digest.attribution?.observed,
+    digest.attribution?.expired_no_signal, digest.attribution?.confounded, digest.attribution?.missing,
+    digest.corrections?.total, digest.learnedChanges?.state, digest.cost?.state,
+  ].map((v, i) => i > 7 ? escapeHtml(v || "Unavailable") : Number.isSafeInteger(v) && v >= 0 ? v : "Unavailable") : [];
   const header = pageHeader(
     "Analytics",
     "Response, resolution, automation and failures",
     `<button class="button secondary" data-action="load-metrics" ${state.metricsLoading ? "disabled" : ""}>Refresh metrics</button>`,
   );
-  const notice = state.metricsLoading
-    ? `<p role="status">Loading metrics…</p>`
-    : state.metricsError ? `<p role="alert">${escapeHtml(state.metricsError)} ${metrics ? "Previous results are shown below." : "Select Refresh metrics to retry."}</p>` : "";
-  if (!metrics) return shell(`${header}<section class="panel">${notice || '<p>Metrics have not been loaded.</p>'}</section>`);
+  const notice = state.metricsLoading ? staticMarkup("analytics-loading")
+    : state.metricsError ? staticMarkup(metrics ? "analytics-previous-error" : "analytics-initial-error",
+      escapeHtml(state.metricsError)) : "";
+  if (!metrics) return shell(`${header}${notice || staticMarkup("analytics-not-loaded")}`);
   const maximum = Math.max(1, ...metrics.channels.map((row) => row.count));
   const countList = (rows, label) => rows === null ? '<p>Not available from this backend version.</p>'
     : rows.length ? `<ul>${rows.map((row) => `<li>${escapeHtml(label(row))}: <strong>${row.count}</strong></li>`).join("")}</ul>`
       : '<p>No recorded outcomes in this reporting window.</p>';
   return shell(`
     ${header}${notice}
-    <p>Reporting window: ${escapeHtml(formatDateTime(metrics.period?.from))} – ${escapeHtml(formatDateTime(metrics.period?.to))}.
-      Loaded ${escapeHtml(formatDateTime(state.metricsLoadedAt))}.</p>
-    <div class="metric-grid">
-      ${summaryCard("Conversation volume", metrics.conversations, "Window", "blue")}
-      ${summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan")}
-      ${summaryCard("Resolved conversations", metrics.resolved, "Created this window", "green")}
-      ${summaryCard("Quarantine events", metrics.failureCount, "This window", "red")}
-      ${summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green")}
-      ${summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue")}
-    </div>
-    <section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Volume by channel</strong><span>Window share</span></div></header>
-      <div class="analytics-bars">${metrics.channels.map(({ channel, count }) => `<div>
-        <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
-      </div>`).join("") || '<p>No conversations in this reporting window.</p>'}</div>
-    </section>
-    <section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
-      ${countList(metrics.autonomy, (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`)}
-    </section>
-    ${staticMarkup("intel", escapeHtml(state.intel || "Unavailable"))}
-    <section class="panel analytics-panel">
-      ${staticMarkup("newsletter-header")}
-      ${countList(metrics.newsletter, (row) => titleCase(row.outcome))}
-      ${staticMarkup("newsletter-note")}
-      ${metrics.newsletterRequests
+    ${staticMarkup("analytics-period", escapeHtml(formatDateTime(metrics.period?.from)),
+      escapeHtml(formatDateTime(metrics.period?.to)), escapeHtml(formatDateTime(state.metricsLoadedAt)))}
+    ${staticMarkup("metric-grid",
+      summaryCard("Conversation volume", metrics.conversations, "Window", "blue"),
+      summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan"),
+      summaryCard("Resolved conversations", metrics.resolved, "Created this window", "green"),
+      summaryCard("Quarantine events", metrics.failureCount, "This window", "red"),
+      summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green"),
+      summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue"))}
+    ${staticMarkup("analytics-volume", metrics.channels.map(({ channel, count }) => `<div>
+      <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
+    </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
+    ${staticMarkup("analytics-autonomy", countList(metrics.autonomy,
+      (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`))}
+    ${staticMarkup(digestTemplate, digestMessage, ...digestValues)}
+    ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
+      countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
+      metrics.newsletterRequests
         ? countList(Object.entries(metrics.newsletterRequests).map(([outcome, count]) => ({ outcome, count })), (row) => titleCase(row.outcome))
-        : '<p>Request counters unavailable.</p>'}
-    </section>
-    <section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Worker health</strong><span>Latest heartbeat (not windowed).</span></div></header>
-      <p>${escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown"))} · Checked ${escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt))}</p>
-      <ul>${(metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}):
-        ${escapeHtml(titleCase(worker.status))}</li>`).join("")}</ul>
-    </section>
+        : '<p>Request counters unavailable.</p>')}
+    ${staticMarkup("worker-health", escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown")),
+      escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt)),
+      (metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}): ${escapeHtml(titleCase(worker.status))}</li>`).join(""))}
   `);
 }
 
@@ -1036,8 +1014,7 @@ function settingsView() {
 ${staticMarkup("settings-connection",
           escapeHtml(config.apiBaseUrl),
           escapeHtml(state.bootstrap?.apiVersion || "Unknown"))}
-<section class="panel settings-card"><h3>Display</h3>
-<label><input type="checkbox" data-density-toggle ${displayDensity === "comfortable" ? "checked" : ""}> Comfortable spacing</label></section>
+${staticMarkup("settings-display", displayDensity === "comfortable" ? "checked" : "")}
 ${document.getElementById("audio-settings").innerHTML}
 ${staticMarkup("settings-identity",
           escapeHtml(identity.actor || "Unknown"),
@@ -1089,12 +1066,12 @@ function workspaceView() {
   const socialMonitorOnly = state.socialStatus?.monitoring?.monitorOnly === true;
   const role = state.bootstrap?.identity?.role || "read_only";
   const canReply = roleAllows(role, "reply");
-  const correctionPanel = canReply && latestAutoSent ? staticMarkup("intelligence-correction-panel", staticMarkup("intelligence-correction-form", escapeHtml(conversation.id))) : "";
   const canApprove = roleAllows(role, "approve");
   const currentStatus = operations.operational_status || conversation.status || "open";
   const actor = state.bootstrap?.identity?.actor || "Jonathan";
   const assignedToMe = operations.owner_type === "person";
   const isOutreach = conversation.channel === "email" && conversation.workflow?.startsWith("outreach_"); // TODO: replace with explicit conversation.type === "outreach" when backend supports it
+  const correctionPanel = canReply && latestAutoSent && !isOutreach ? staticMarkup("intelligence-correction-panel", escapeHtml(conversation.id)) : "";
   const turn = workspace.outreachReply?.messageId;
   const replyDisabled = (socialThread && socialMonitorOnly) || (isOutreach && !turn);
   const replyStatus = isOutreach && !turn ? staticMarkup("outreach-reply-unavailable") : socialThread && socialMonitorOnly
@@ -1841,8 +1818,10 @@ async function submitIntelligenceCorrection(event) {
   if (submit.disabled) return;
   submit.disabled = true;
   try {
-    await client.recordIntelligenceCorrection(form.dataset.correctionConversation, Object.fromEntries(new FormData(form)));
-    toast("Correction recorded."); form.reset();
+    const id = form.dataset.correctionConversation;
+    const { correction } = await client.recordIntelligenceCorrection(id, Object.fromEntries(new FormData(form)));
+    toast(`Correction recorded for decision ${correction.decisionId}.`);
+    form.reset();
   } catch (error) {
     toast(error.message || "Correction could not be recorded.", "error");
   } finally { submit.disabled = false; }
@@ -2174,7 +2153,16 @@ async function loadMetrics() {
   try {
     const metricsResult = await client.metrics();
     state.metrics = readCommsMetrics(metricsResult);
-    state.intel = metricsResult.intelligenceSummary;
+    state.intelligenceDigestUnavailable = false;
+    state.intelligenceDigestError = null;
+    try {
+      const digestResult = await client.intelligenceDigest();
+      state.intelligenceDigest = digestResult.digest;
+    } catch (error) {
+      state.intelligenceDigest = null;
+      if (error?.status === 404) state.intelligenceDigestUnavailable = true;
+      else state.intelligenceDigestError = error?.message || "Intelligence digest could not be loaded.";
+    }
     state.metricsLoadedAt = new Date().toISOString();
   } catch (error) {
     state.metricsError = error.message || "Metrics could not be loaded.";

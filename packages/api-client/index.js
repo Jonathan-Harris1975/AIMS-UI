@@ -131,6 +131,7 @@ export class AimsCommsClient {
   archives(query = {}) { return this.request("/archives/conversations", { query }); }
   archivedConversation(conversationId) { return this.request(`/archives/conversations/${encodeURIComponent(conversationId)}`); }
   metrics(query = {}) { return this.request("/metrics", { query }); }
+  intelligenceDigest(query = {}) { return this.request("/intelligence/digest", { query }); }
   recordIntelligenceCorrection(conversationId, correction) {
     return this.request(`/intelligence/conversations/${encodeURIComponent(conversationId)}/corrections`, {
       method: "POST", body: correction, idempotent: true,
