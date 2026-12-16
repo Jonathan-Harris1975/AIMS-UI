@@ -900,24 +900,24 @@ function intelligenceBreakerPanel() {
 
 function intelligenceCompetencePanel() {
   if (!["admin","reviewer"].includes(state.bootstrap?.identity?.role)) return "";
-  const e=state.competenceEvidence || {}, cell=e.cell || {}, r=e.result, a=r?.assessment;
-  const exact=r?.enabled===true && a && ["channel","intent","risk","policyVersion"].every(key=>r.cell?.[key]===cell[key]);
-  let message=e.loading ? "Checking AIMS…" : e.error || "Enter the exact cell identifiers.";
-  if (!e.loading && r) {
-    const held=exact && a.hold===true && (
-      (a.tier==="T0" && ["unavailable","degraded"].includes(a.state))
-      || (a.tier==="T1" && a.state==="insufficient_data"));
-    const inLimits=exact && a.hold===false && a.tier===null && a.state==="within_control_limits"
-      && a.promotionEligible===false && a.dataTruncated===false;
-    if (r.enabled===false) message="Competence gate disabled.";
-    else if (held) message=`Held: ${a.tier} · ${titleCase(a.reason || "Evidence unavailable")}`;
+  const evidence=state.competenceEvidence || {}, cell=evidence.cell || {}, result=evidence.result, assessment=result?.assessment;
+  const exact=result?.enabled===true && assessment && ["channel","intent","risk","policyVersion"].every(key=>result.cell?.[key]===cell[key]);
+  let message=evidence.loading ? "Checking AIMS…" : evidence.error || "Enter the exact cell identifiers.";
+  if (!evidence.loading && result) {
+    const held=exact && assessment.hold===true && (
+      (assessment.tier==="T0" && ["unavailable","degraded"].includes(assessment.state))
+      || (assessment.tier==="T1" && assessment.state==="insufficient_data"));
+    const inLimits=exact && assessment.hold===false && assessment.tier===null && assessment.state==="within_control_limits"
+      && assessment.promotionEligible===false && assessment.dataTruncated===false;
+    if (result.enabled===false) message="Competence gate disabled.";
+    else if (held) message=`Held: ${assessment.tier} · ${titleCase(assessment.reason || "Evidence unavailable")}`;
     else if (inLimits) message="Within control limits; existing policy remains authoritative. No promotion.";
     else message="Competence evidence unavailable.";
-    if ((held || inLimits) && a.state!=="unavailable" && a.dataTruncated===false
-        && Number.isSafeInteger(a.recent?.labelled) && a.recent.labelled>=0) message+=` · Recent labelled: ${a.recent.labelled}`;
+    if ((held || inLimits) && assessment.state!=="unavailable" && assessment.dataTruncated===false
+        && Number.isSafeInteger(assessment.recent?.labelled) && assessment.recent.labelled>=0) message+=` · Recent labelled: ${assessment.recent.labelled}`;
   }
   return staticMarkup("intelligence-competence-control",...["channel","intent","risk","policyVersion"].map(key=>escapeHtml(cell[key] || "")),
-    e.loading?"disabled":"",escapeHtml(message));
+    evidence.loading?"disabled":"",escapeHtml(message));
 }
 
 function intelligenceLessonsPanel() {
@@ -2010,6 +2010,7 @@ async function checkIntelligenceCompetence(event) {
   if (!["admin","reviewer"].includes(state.bootstrap?.identity?.role) || state.competenceEvidence?.loading) return;
   const data=new FormData(event.currentTarget);
   const cell=Object.fromEntries(["channel","intent","risk","policyVersion"].map(key=>[key,String(data.get(key) || "").trim()]));
+  if (["channel","intent","risk","policyVersion"].some(key=>!cell[key])) return;
   const e={cell,loading:true};state.competenceEvidence=e;render();
   try {e.result=await client.intelligenceCompetenceControl(cell);}
   catch(error){e.error=error?.status===404?"Unavailable from this AIMS backend version.":error.message || "Competence evidence unavailable.";}
