@@ -132,6 +132,7 @@ export class AimsCommsClient {
   archivedConversation(conversationId) { return this.request(`/archives/conversations/${encodeURIComponent(conversationId)}`); }
   metrics(query = {}) { return this.request("/metrics", { query }); }
   intelligenceDigest(query = {}) { return this.request("/intelligence/digest", { query }); }
+  outreachReplyShadow(query = {}) { return this.request("/intelligence/outreach-reply-shadow", { query }); }
   intelligenceDecisions(conversationId) {
     return this.request(`/intelligence/conversations/${encodeURIComponent(conversationId)}/decisions`, { query: { limit: 50 } });
   }

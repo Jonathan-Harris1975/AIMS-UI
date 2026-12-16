@@ -255,3 +255,24 @@ test("lesson controls use AIMS evidence, escape content, distinguish missing sup
   assert.match(h.screen.html,/Lesson learning disabled/);
   assert.doesNotMatch(h.screen.html,/data-lesson-disposition/);
 });
+
+test("Outreach reply shadow is separate from outcomes and handles zero, disabled, malformed and old backends", async ()=>{
+  const harness=await analyticsHarness({
+    metrics:async()=>envelope(),
+    outreachReplyShadow:async()=>({observations:{mode:"shadow_only",actualOutcomes:false,counts:{observed:0,unavailable:2,invalid:0,agreement:0,disagreement:0},
+      byCategory:[{baseline_category:"other",model_category:null,status:"unavailable",count:2}]}}),
+  });
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html,/Outreach reply understanding/);
+  assert.match(harness.screen.html,/Observed: 0 · Unavailable: 2 · Invalid: 0 · Agreement: 0 · Disagreement: 0/);
+  assert.match(harness.screen.html,/not verified prospect outcomes/);
+  harness.context.client.outreachReplyShadow=async()=>({observations:{mode:"disabled",counts:null}});
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html,/Capture is disabled; counts are unavailable, not zero/);
+  harness.context.client.outreachReplyShadow=async()=>({observations:{mode:"shadow_only",actualOutcomes:false,counts:{observed:"0",unavailable:0,invalid:0,agreement:0,disagreement:0}}});
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html,/No verified shadow metrics from AIMS/);
+  harness.context.client.outreachReplyShadow=async()=>{throw Object.assign(new Error("Not found"),{status:404})};
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html,/No verified shadow metrics from AIMS/);
+});
