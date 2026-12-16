@@ -919,6 +919,23 @@ function intelligenceLessonsPanel() {
   return staticMarkup("intelligence-lessons",e.loading ? "disabled" : "",escapeHtml(message),list,inspected);
 }
 
+function outreachReplyShadowPanel() {
+  const report = state.outreachReplyShadow;
+  if (report?.mode === "disabled") return staticMarkup("outreach-reply-shadow","Disabled","Capture is disabled; counts are unavailable, not zero.","");
+  const fields = ["observed","unavailable","invalid","agreement","disagreement"];
+  const isCount = value => Number.isSafeInteger(value) && value >= 0;
+  if (report?.mode !== "shadow_only" || report.actualOutcomes !== false || !fields.every(key => isCount(report.counts?.[key]))) {
+    return staticMarkup("outreach-reply-shadow","Unavailable","No verified shadow metrics from AIMS.","");
+  }
+  const c = report.counts;
+  const text = `Observed: ${c.observed} · Unavailable: ${c.unavailable} · Invalid: ${c.invalid} · Agreement: ${c.agreement} · Disagreement: ${c.disagreement}`;
+  const rows = Array.isArray(report.byCategory) ? report.byCategory.slice(0,20).filter(row => isCount(row?.count)) : [];
+  const items = rows.map(row => `<li>${escapeHtml(titleCase(row.baseline_category || "Unknown"))} →
+    ${escapeHtml(titleCase(row.model_category || row.status || "Unavailable"))}: ${row.count}</li>`).join("");
+  const detail = items ? `<ul>${items}</ul>${report.byCategory.length > 20 ? "<p>First 20 combinations.</p>" : ""}` : "";
+  return staticMarkup("outreach-reply-shadow","Shadow only",escapeHtml(text),`<p>Calibration is not established. These are observations, not verified prospect outcomes.</p>${detail}`);
+}
+
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
@@ -990,6 +1007,7 @@ function analyticsView() {
     ${shadowPanel}
     ${intelligenceBreakerPanel()}
     ${intelligenceLessonsPanel()}
+    ${outreachReplyShadowPanel()}
     ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
       countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
       metrics.newsletterRequests
@@ -2372,6 +2390,9 @@ async function loadMetrics() {
       if (error?.status === 404) state.intelligenceDigestUnavailable = true;
       else state.intelligenceDigestError = error?.message || "Intelligence digest could not be loaded.";
     }
+    state.outreachReplyShadow = null;
+    try { state.outreachReplyShadow = (await client.outreachReplyShadow()).observations; }
+    catch { /* A disabled or older backend cannot be interpreted as zero. */ }
     state.metricsLoadedAt = new Date().toISOString();
   } catch (error) {
     state.metricsError = error.message || "Metrics could not be loaded.";

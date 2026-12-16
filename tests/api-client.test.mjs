@@ -300,3 +300,15 @@ test("governed lesson API is read-only except an exact fixed disposition",async(
   assert.equal(calls[2].method,"POST");
   assert.deepEqual(JSON.parse(calls[2].body),{disposition:"deleted"});
 });
+
+test("Outreach shadow metrics use an authenticated read-only endpoint",async()=>{
+  const calls=[];
+  const client=new AimsCommsClient({baseUrl:"/console/api",fetchImpl:async (url,options)=>{
+    calls.push({url,method:options.method,body:options.body});
+    return new Response(JSON.stringify({ok:true,observations:{mode:"disabled"}}),{status:200});
+  }});
+  assert.equal((await client.outreachReplyShadow()).observations.mode,"disabled");
+  assert.equal(calls[0].url,"/console/api/intelligence/outreach-reply-shadow");
+  assert.equal(calls[0].method,"GET");
+  assert.equal(calls[0].body,undefined);
+});
