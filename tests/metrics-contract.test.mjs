@@ -157,3 +157,24 @@ test("analytics view distinguishes disabled collection and every attribution sta
   assert.match(harness.screen.html, /Gateway unavailable/);
   assert.doesNotMatch(harness.screen.html, /Unavailable from this AIMS backend version/);
 });
+
+test("shadow governance is read-only and distinguishes disabled, unavailable and measured counts", async () => {
+  const harness = await analyticsHarness({
+    metrics: async () => envelope(),
+    intelligenceDigest: async () => ({ digest: { enabled: true }, shadowGovernance: {
+      mode: "shadow_only", calibration: {state: "insufficient_data"}, recommendations: [], lessons: [],
+      autonomy: { freezeRecommended: true, promotionEligible: false },
+    } }),
+  });
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html, /Learning governance/);
+  assert.match(harness.screen.html, /Freeze recommended/);
+  assert.match(harness.screen.html, /Parameter recommendations: 0/);
+  assert.match(harness.screen.html, /no promotion is available/);
+  harness.context.client.intelligenceDigest = async () => ({ digest: { enabled: false }, shadowGovernance: { mode: "disabled" } });
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html, /Learning governance.*Disabled/s);
+  harness.context.client.intelligenceDigest = async () => ({ digest: {enabled: false} });
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html, /Learning governance.*Unavailable/s);
+});
