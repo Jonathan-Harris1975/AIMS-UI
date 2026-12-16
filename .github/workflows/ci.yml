@@ -61,6 +61,8 @@ jobs:
           package-manager-cache: false
       - name: Install pinned npm
         run: npm install --global npm@10.9.9
+      - name: Install locked production build dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify production artifact for the exact workflow SHA
         env:
           AIMS_UI_RELEASE_SHA: ${{ github.sha }}
