@@ -138,6 +138,7 @@ const state = {
   intelligenceState: null,
   outcomeEvidence: null,
   breakerEvidence: null,
+  competenceEvidence: null,
   lessonEvidence: null,
   intelligenceDigestUnavailable: false,
   intelligenceDigestError: null,
@@ -897,6 +898,23 @@ function intelligenceBreakerPanel() {
     canRelease ? staticMarkup("intelligence-breaker-release") : "");
 }
 
+function intelligenceCompetencePanel() {
+  if (!["admin","reviewer"].includes(state.bootstrap?.identity?.role)) return "";
+  const e=state.competenceEvidence || {}, cell=e.cell || {}, r=e.result, a=r?.assessment;
+  const exact=r?.enabled===true && a && ["channel","intent","risk","policyVersion"].every(key=>r.cell?.[key]===cell[key]);
+  let message=e.loading ? "Checking AIMS…" : e.error || "Enter the exact cell identifiers.";
+  if (!e.loading && r) {
+    if (r.enabled===false) message="Competence gate disabled.";
+    else if (!exact || typeof a.hold!=="boolean") message="Competence evidence unavailable.";
+    else if (a.hold && ["T0","T1"].includes(a.tier)) message=`Held: ${a.tier} · ${titleCase(a.reason || "Evidence unavailable")}`;
+    else if (!a.hold && a.state==="within_control_limits" && a.promotionEligible===false) message="Within control limits; existing policy remains authoritative. No promotion.";
+    else message="Competence evidence unavailable.";
+    if (exact && Number.isSafeInteger(a.recent?.labelled) && a.recent.labelled>=0) message+=` · Recent labelled: ${a.recent.labelled}`;
+  }
+  return staticMarkup("intelligence-competence-control",...["channel","intent","risk","policyVersion"].map(key=>escapeHtml(cell[key] || "")),
+    e.loading?"disabled":"",escapeHtml(message));
+}
+
 function intelligenceLessonsPanel() {
   const role = state.bootstrap?.identity?.role;
   if (role !== "admin" && role !== "reviewer") return "";
@@ -989,6 +1007,7 @@ function analyticsView() {
     ${selfModelPanel}
     ${shadowPanel}
     ${intelligenceBreakerPanel()}
+    ${intelligenceCompetencePanel()}
     ${intelligenceLessonsPanel()}
     ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
       countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
@@ -1726,6 +1745,7 @@ function bindEvents() {
     render();
   });
   root.querySelector("[data-breaker-release]")?.addEventListener("submit", releaseIntelligenceBreaker);
+  root.querySelector("[data-competence-control]")?.addEventListener("submit", checkIntelligenceCompetence);
   root.querySelector('[data-action="load-metrics"]')?.addEventListener("click", loadMetrics);
   root.querySelector('[data-action="load-social-status"]')?.addEventListener("click", loadSocialStatus);
   root.querySelector('[data-action="reconcile-social"]')?.addEventListener("click", reconcileSocial);
@@ -1960,6 +1980,17 @@ async function submitIntelligenceOutcome(event) {
   } catch (error) {
     toast(error.message || "Outcome could not be recorded.", "error");
   } finally { submit.disabled = false; }
+}
+
+async function checkIntelligenceCompetence(event) {
+  event.preventDefault();
+  if (!["admin","reviewer"].includes(state.bootstrap?.identity?.role) || state.competenceEvidence?.loading) return;
+  const data=new FormData(event.currentTarget);
+  const cell=Object.fromEntries(["channel","intent","risk","policyVersion"].map(key=>[key,String(data.get(key) || "").trim()]));
+  const e={cell,loading:true};state.competenceEvidence=e;render();
+  try {e.result=await client.intelligenceCompetenceControl(cell);}
+  catch(error){e.error=error?.status===404?"Unavailable from this AIMS backend version.":error.message || "Competence evidence unavailable.";}
+  finally {e.loading=false;if(state.competenceEvidence===e)render();}
 }
 
 async function checkIntelligenceBreaker(event) {

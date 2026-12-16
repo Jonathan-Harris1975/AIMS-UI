@@ -147,6 +147,9 @@ export class AimsCommsClient {
       method:"POST", body:{disposition},
     });
   }
+  intelligenceCompetenceControl({channel,intent,risk,policyVersion}) {
+    return this.request(`/intelligence/competence-control/${encodeURIComponent(channel)}`,{query:{intent,risk,policyVersion}});
+  }
   intelligenceBreaker(channel) {
     return this.request(`/intelligence/circuit-breakers/${encodeURIComponent(channel)}`);
   }

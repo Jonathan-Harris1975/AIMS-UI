@@ -270,6 +270,18 @@ test("operator outcome API uses an exact decision and sends only confirmed struc
 });
 
 
+test("Competence status reads exact cell without a write or promotion",async()=>{
+  let call;
+  const client=new AimsCommsClient({baseUrl:"/console/api",fetchImpl:async(url,options)=>{
+    call={url,options};return new Response(JSON.stringify({ok:true,enabled:false}),{status:200});
+  }});
+  const result=await client.intelligenceCompetenceControl({channel:"email",intent:"general_enquiry",risk:"low",policyVersion:"smart-response/v3"});
+  assert.equal(result.enabled,false);
+  assert.equal(call.url,"/console/api/intelligence/competence-control/email?intent=general_enquiry&risk=low&policyVersion=smart-response%2Fv3");
+  assert.equal(call.options.method,"GET");
+  assert.equal(call.options.body,undefined);
+});
+
 test("breaker reads exact channel and release submits only reviewed incident token", async () => {
   const calls = [];
   const client = new AimsCommsClient({baseUrl:"/console/api",fetchImpl:async (url, options) => {

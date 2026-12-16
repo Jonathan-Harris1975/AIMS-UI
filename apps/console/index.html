@@ -543,6 +543,11 @@
     <template id="intelligence-breaker"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Safety breaker</strong><span>Comms Hub channels only</span></div></header>
       <form data-breaker-status><label>Channel<select name="channel" required>{{0}}</select></label><button class="button secondary" type="submit" data-slot-1="">Check status</button></form>
       <p role="status">{{2}}</p>{{3}}</section></template>
+    <template id="intelligence-competence-control"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Competence control</strong><span>Read-only cell status</span></div></header>
+      <form data-competence-control><label>Channel code<input name="channel" required maxlength="20" value="{{0}}"></label>
+      <label>Intent code<input name="intent" required maxlength="60" value="{{1}}"></label><label>Risk band<input name="risk" required maxlength="8" value="{{2}}"></label>
+      <label>Policy version<input name="policyVersion" required maxlength="80" value="{{3}}"></label><button class="button secondary" data-slot-4="" type="submit">Check cell</button></form>
+      <p role="status">{{5}}</p></section></template>
     <template id="intelligence-breaker-release"><form data-breaker-release>
       <label><input type="checkbox" name="reviewed" value="yes" required> I reviewed this exact incident and the audit evidence.</label>
       <button class="button secondary" type="submit">Release reviewed incident</button>
