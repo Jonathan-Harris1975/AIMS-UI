@@ -4,6 +4,57 @@ const CONSOLE_IMPORTS = [
   'import { roleAllows } from "../../packages/shared/contracts.js";',
 ];
 
+const unusedConsoleClientMethods = Object.freeze([
+  ["queue", "  queue(filters = {}) { return this.request(\"/queue\", { query: filters }); }\n"],
+  ["archives", "  archives(query = {}) { return this.request(\"/archives/conversations\", { query }); }\n"],
+  ["archivedConversation", "  archivedConversation(conversationId) { return this.request(`/archives/conversations/${encodeURIComponent(conversationId)}`); }\n"],
+  ["workflowDefinitions", "  workflowDefinitions(query = {}) { return this.request(\"/workflow-definitions\", { query }); }\n"],
+  ["escalations", "  escalations(query = {}) { return this.request(\"/escalations\", { query }); }\n"],
+  ["search", "  search(query, filters = {}) { return this.request(\"/search\", { query: { q: query, query, ...filters } }); }\n"],
+  ["takeover",
+    "  takeover(conversationId, mode) {\n"
+  + "    return this.request(`/conversations/${encodeURIComponent(conversationId)}/chat/takeover`, {\n"
+  + "      method: \"POST\",\n"
+  + "      body: { mode },\n"
+  + "      idempotent: true,\n"
+  + "    });\n"
+  + "  }\n"],
+]);
+
+// Fail-closed usage scan for the methods stripped from the bundle. Covered forms:
+//   client.queue(...)            client?.queue(...)
+//   client["queue"](...)         client?.['queue'](...)  client?.[`queue`](...)
+//   const queue = client.queue   (aliasing: the client.queue site is caught)
+//   const { queue } = client     const { queue: queueAlias } = client
+// Not covered (do not introduce without extending this scan or switching to
+// an AST check): dynamic keys such as client["qu" + "eue"] or
+// client[methodName], Reflect.get(client, "queue"), or indirect access
+// through another object.
+function consoleAppUsesClientMethod(app, name) {
+  const method = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const patterns = [
+    new RegExp(`\\bclient\\s*\\??\\.\\s*${method}\\b`),
+    new RegExp(`\\bclient\\s*\\??\\.?\\[\\s*(["'\`])${method}\\1\\s*\\]`),
+    new RegExp(`\\{[^}]*\\b${method}\\b[^}]*\\}\\s*=\\s*client\\b`),
+  ];
+  return patterns.some((pattern) => pattern.test(app));
+}
+
+function stripUnusedConsoleClientMethods(apiClient, app) {
+  let result = apiClient;
+  for (const [name, declaration] of unusedConsoleClientMethods) {
+    if (consoleAppUsesClientMethod(app, name)) {
+      throw new Error(`Console app uses a client method omitted from its production bundle: ${name}`);
+    }
+    const first = result.indexOf(declaration);
+    if (first === -1 || result.indexOf(declaration, first + declaration.length) !== -1) {
+      throw new Error(`Console API client method contract changed: ${name}`);
+    }
+    result = result.slice(0, first) + result.slice(first + declaration.length);
+  }
+  return result;
+}
+
 function stripExports(source) {
   return source
     .replace(/^export\s+async\s+function\s+/gm, "async function ")
@@ -25,5 +76,6 @@ export function createConsoleBundle({ apiClient, format, contracts, app }) {
     throw new Error("Console app contains an unexpected import; update the production bundler deliberately.");
   }
 
-  return [contracts, format, apiClient].map(stripExports).concat(bundledApp).join("\n");
+  const productionApiClient = stripUnusedConsoleClientMethods(apiClient, bundledApp);
+  return [contracts, format, productionApiClient].map(stripExports).concat(bundledApp).join("\n");
 }
