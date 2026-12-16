@@ -136,6 +136,7 @@ const state = {
   metricsLoadedAt: null,
   intelligenceDigest: null,
   intelligenceState: null,
+  outcomeEvidence: null,
   intelligenceDigestUnavailable: false,
   intelligenceDigestError: null,
   socialStatus: null,
@@ -885,12 +886,16 @@ function analyticsView() {
     : "No recommendation";
   const promotion = autonomy.promotionEligible === true ? "Promotion is available."
     : "Existing policy remains authoritative; no promotion is available.";
+  const exact = shadow?.calibration?.exact;
+  const scoreText = value => Number.isFinite(value) ? value.toFixed(3) : "Unavailable";
+  const exactSummary = exact?.global?.raw ? `Holdout: ${exact.global.holdoutCount ?? "Unavailable"} · Brier: ${scoreText(exact.global.raw.brier)}`
+    + ` · ECE: ${scoreText(exact.global.raw.expectedCalibrationError)}` : "Exact calibration unavailable.";
   const shadowPanel = shadow?.mode === "shadow_only" ? staticMarkup("intelligence-shadow",
     escapeHtml(titleCase(shadow.calibration?.state || "unavailable")),
     escapeHtml(Array.isArray(shadow.recommendations) ? shadow.recommendations.length : "Unavailable"),
     escapeHtml(Array.isArray(shadow.lessons) ? shadow.lessons.length : "Unavailable"),
     escapeHtml(recommendation),
-    escapeHtml(promotion))
+    escapeHtml(promotion), escapeHtml(exactSummary))
     : staticMarkup("intelligence-shadow-inactive", shadow?.mode === "disabled" ? "Disabled" : "Unavailable");
   const selfModelPanel = staticMarkup("intelligence-self-model", ...[
     m.competence?.proven, m.competence?.insufficientData, m.competence?.degraded,
@@ -1095,6 +1100,15 @@ function workspaceView() {
   const assignedToMe = operations.owner_type === "person";
   const isOutreach = conversation.channel === "email" && conversation.workflow?.startsWith("outreach_"); // TODO: replace with explicit conversation.type === "outreach" when backend supports it
   const correctionPanel = canReply && latestAutoSent && !isOutreach ? staticMarkup("intelligence-correction-panel", escapeHtml(conversation.id)) : "";
+  const outcomeData = state.outcomeEvidence?.conversationId === conversation.id ? state.outcomeEvidence : null;
+  const canReviewOutcome = canApprove && latestAutoSent && !isOutreach;
+  const outcomeOptions = (outcomeData?.decisions || []).filter(d => d.action_class === "autonomous" && /^dec_[0-9a-hjkmnp-tv-z]{26}$/.test(d.decision_id))
+    .map(d => `<option value="${escapeHtml(d.decision_id)}">${escapeHtml(formatDateTime(d.occurred_at))} · `
+      + `${escapeHtml(titleCase(d.attribution_status))} · ${escapeHtml(d.decision_id.slice(-6))}</option>`).join("");
+  const outcomePanel = canReviewOutcome ? staticMarkup("intelligence-outcome-panel",
+    outcomeData?.loading ? "disabled" : "",
+    escapeHtml(outcomeData?.message || "Load linked decisions and verify that outcome capture is available."),
+    outcomeOptions && outcomeData?.enabled ? staticMarkup("intelligence-outcome-form", outcomeOptions) : "") : "";
   const turn = workspace.outreachReply?.messageId;
   const replyDisabled = (socialThread && socialMonitorOnly) || (isOutreach && !turn);
   const replyStatus = isOutreach && !turn ? staticMarkup("outreach-reply-unavailable") : socialThread && socialMonitorOnly
@@ -1179,6 +1193,7 @@ function workspaceView() {
           escapeHtml(message.body_text || ""))}`).join("") || emptyState("No messages", "The conversation record contains no message bodies.")}
         </div>
         ${correctionPanel}
+        ${outcomePanel}
         ${canReply ? `
           ${staticMarkup("reply-composer", replyDisabled ? "disabled" : "",
             socialThread?.thread_type === "comment" && socialCapabilities?.privateCommentReplies
@@ -1639,6 +1654,8 @@ function bindEvents() {
   root.querySelector('[data-action="delete-conversation"]')?.addEventListener("click", deleteConversation);
   root.querySelector("#note-form")?.addEventListener("submit", submitNote);
   root.querySelector("#reply-form")?.addEventListener("submit", submitReply);
+  root.querySelector("[data-load-outcomes]")?.addEventListener("click", loadIntelligenceOutcomes);
+  root.querySelector("[data-outcome-adjudication]")?.addEventListener("submit", submitIntelligenceOutcome);
   root.querySelectorAll("[data-correction-conversation]").forEach((form) => form.addEventListener("submit", submitIntelligenceCorrection));
   root.querySelector('[data-action="analyse"]')?.addEventListener("click", analyseConversation);
   root.querySelectorAll("[data-approval-id]").forEach((button) => button.addEventListener("click", () => decideApproval(button.dataset.approvalId, button.dataset.decision)));
@@ -1817,6 +1834,7 @@ async function openConversation(conversationId) {
   state.workspaceContextTab = "details";
   state.view = "workspace";
   state.workspace = null;
+  state.outcomeEvidence = null;
   state.loading = true;
   state.notificationOpen = false;
   render();
@@ -1847,6 +1865,43 @@ async function submitIntelligenceCorrection(event) {
     form.reset();
   } catch (error) {
     toast(error.message || "Correction could not be recorded.", "error");
+  } finally { submit.disabled = false; }
+}
+
+async function loadIntelligenceOutcomes() {
+  const conversationId = state.selectedConversationId, request = conversationRequest;
+  if (!conversationId || state.outcomeEvidence?.loading) return;
+  const current = () => currentConversation(conversationId) && request === conversationRequest;
+  state.outcomeEvidence = { conversationId, loading: true };
+  render();
+  try {
+    const [status, linked] = await Promise.all([client.intelligenceDigest(), client.intelligenceDecisions(conversationId)]);
+    if (!current()) return;
+    const enabled = status.shadowGovernance?.mode === "shadow_only" && linked.enabled === true;
+    const decisions = Array.isArray(linked.decisions) ? linked.decisions.filter(d => d.action_class === "autonomous") : [];
+    state.outcomeEvidence = { conversationId, enabled, decisions: enabled ? decisions : [],
+      message: !enabled ? "Outcome capture is disabled or unavailable." : decisions.length ? "Choose the exact decision you independently verified." : "No linked autonomous decisions." };
+  } catch (error) {
+    if (current()) state.outcomeEvidence = { conversationId, enabled: false, message: error.message || "Outcome capture is unavailable." };
+  } finally {
+    if (current()) render();
+  }
+}
+
+async function submitIntelligenceOutcome(event) {
+  event.preventDefault();
+  const form = event.currentTarget, submit = form.querySelector("button");
+  if (submit.disabled) return;
+  const data = new FormData(form);
+  if (data.get("verified") !== "yes" || !data.get("decisionId") || !data.get("outcome")) return;
+  submit.disabled = true;
+  try {
+    await client.recordIntelligenceOutcome(data.get("decisionId"), data.get("outcome"));
+    toast("Verified outcome recorded.");
+    form.reset();
+    await loadIntelligenceOutcomes();
+  } catch (error) {
+    toast(error.message || "Outcome could not be recorded.", "error");
   } finally { submit.disabled = false; }
 }
 

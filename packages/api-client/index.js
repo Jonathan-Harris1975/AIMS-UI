@@ -132,6 +132,14 @@ export class AimsCommsClient {
   archivedConversation(conversationId) { return this.request(`/archives/conversations/${encodeURIComponent(conversationId)}`); }
   metrics(query = {}) { return this.request("/metrics", { query }); }
   intelligenceDigest(query = {}) { return this.request("/intelligence/digest", { query }); }
+  intelligenceDecisions(conversationId) {
+    return this.request(`/intelligence/conversations/${encodeURIComponent(conversationId)}/decisions`, { query: { limit: 50 } });
+  }
+  recordIntelligenceOutcome(decisionId, outcome) {
+    return this.request(`/intelligence/decisions/${encodeURIComponent(decisionId)}/outcomes`, {
+      method: "POST", body: { outcome, independentEvidenceConfirmed: true },
+    });
+  }
   recordIntelligenceCorrection(conversationId, correction) {
     return this.request(`/intelligence/conversations/${encodeURIComponent(conversationId)}/corrections`, {
       method: "POST", body: correction, idempotent: true,

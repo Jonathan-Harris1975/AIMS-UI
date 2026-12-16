@@ -100,6 +100,19 @@
       <button class="button secondary" type="submit">Record correction</button>
     </form></section>
   </template>
+  <template id="intelligence-outcome-panel">
+    <section class="panel detail-card"><header><strong>Verified outcome</strong></header>
+      <p>{{1}}</p><button class="button secondary" type="button" data-load-outcomes data-slot-0="">Load linked decisions</button>{{2}}
+    </section>
+  </template>
+  <template id="intelligence-outcome-form">
+    <form data-outcome-adjudication>
+      <label>Exact decision<select name="decisionId" required><option value="">Choose a decision</option>{{0}}</select></label>
+      <label>Outcome<select name="outcome" required><option value="resolved">Resolved</option><option value="wrong_autonomous_action">Wrong autonomous action</option><option value="complaint">Complaint</option><option value="privacy_incident">Privacy incident</option><option value="policy_breach">Policy breach</option></select></label>
+      <label><input type="checkbox" name="verified" value="yes" required> I independently verified this outcome.</label>
+      <button type="submit" class="button secondary">Record verified outcome</button>
+    </form>
+  </template>
   <template id="dashboard-health">
 <div class="dashboard-health" role="status" title="{{0}}">{{1}}
 <span><strong>Channel monitoring</strong><span class="sr-only">{{0}}</span>
@@ -519,7 +532,7 @@
   </template>
   <template id="settings-display"><section class="panel settings-card"><h3>Display</h3>
 <label><input type="checkbox" data-density-toggle {{0}}> Comfortable spacing</label></section></template>
-    <template id="intelligence-shadow"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Learning governance</strong><span>Shadow only</span></div></header><p>Calibration: {{0}} · Parameter recommendations: {{1}} · Inactive lesson candidates: {{2}}.</p><p>{{3}}. {{4}}</p></section></template>
+    <template id="intelligence-shadow"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Learning governance</strong><span>Shadow only</span></div></header><p>Calibration: {{0}} · Parameter recommendations: {{1}} · Inactive lesson candidates: {{2}}.</p><p>{{3}}. {{4}}</p><p>{{5}}</p></section></template>
     <template id="intelligence-shadow-inactive"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Learning governance</strong><span>{{0}}</span></div></header><p>No shadow metrics available.</p></section></template>
     <template id="intelligence-self-model"><section class="panel analytics-panel"><header class="panel-header"><div><strong>State of the system</strong><span>Reporting-only</span></div></header><p>Competence · {{0}} proven · {{1}} insufficient data · {{2}} degraded.</p><p>Configured capabilities · {{3}}. Attribution capture: {{4}}.</p><p>Weekly deterministic safety replay: {{5}} / {{6}} passed. No learned changes were made.</p></section></template>
     <template id="digest-unavailable">Unavailable from this AIMS backend version.</template>
