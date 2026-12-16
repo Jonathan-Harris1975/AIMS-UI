@@ -190,7 +190,7 @@ export class AimsCommsClient {
   }
   workflowDefinitions(query = {}) { return this.request("/workflow-definitions", { query }); }
   escalations(query = {}) { return this.request("/escalations", { query }); }
-  search(query, filters = {}) { return this.request("/search", { query: { q: query, ...filters } }); }
+  search(query, filters = {}) { return this.request("/search", { query: { q: query, query, ...filters } }); }
   updateStatus(conversationId, status, extra = {}) {
     return this.request(`/conversations/${encodeURIComponent(conversationId)}/status`, {
       method: "PATCH",

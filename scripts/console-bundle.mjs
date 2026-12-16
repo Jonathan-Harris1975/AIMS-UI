@@ -10,7 +10,7 @@ const unusedConsoleClientMethods = Object.freeze([
   ["archivedConversation", "  archivedConversation(conversationId) { return this.request(`/archives/conversations/${encodeURIComponent(conversationId)}`); }\n"],
   ["workflowDefinitions", "  workflowDefinitions(query = {}) { return this.request(\"/workflow-definitions\", { query }); }\n"],
   ["escalations", "  escalations(query = {}) { return this.request(\"/escalations\", { query }); }\n"],
-  ["search", "  search(query, filters = {}) { return this.request(\"/search\", { query: { q: query, ...filters } }); }\n"],
+  ["search", "  search(query, filters = {}) { return this.request(\"/search\", { query: { q: query, query, ...filters } }); }\n"],
   ["takeover",
     "  takeover(conversationId, mode) {\n"
   + "    return this.request(`/conversations/${encodeURIComponent(conversationId)}/chat/takeover`, {\n"
