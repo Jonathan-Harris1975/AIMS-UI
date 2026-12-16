@@ -11,7 +11,14 @@ const unusedConsoleClientMethods = Object.freeze([
   ["workflowDefinitions", "  workflowDefinitions(query = {}) { return this.request(\"/workflow-definitions\", { query }); }\n"],
   ["escalations", "  escalations(query = {}) { return this.request(\"/escalations\", { query }); }\n"],
   ["search", "  search(query, filters = {}) { return this.request(\"/search\", { query: { q: query, query, ...filters } }); }\n"],
-  ["takeover", "  takeover(conversationId, mode) {\n    return this.request(`/conversations/${encodeURIComponent(conversationId)}/chat/takeover`, {\n      method: \"POST\",\n      body: { mode },\n      idempotent: true,\n    });\n  }\n"],
+  ["takeover",
+    "  takeover(conversationId, mode) {\n"
+  + "    return this.request(`/conversations/${encodeURIComponent(conversationId)}/chat/takeover`, {\n"
+  + "      method: \"POST\",\n"
+  + "      body: { mode },\n"
+  + "      idempotent: true,\n"
+  + "    });\n"
+  + "  }\n"],
 ]);
 
 function stripUnusedConsoleClientMethods(apiClient, app) {
