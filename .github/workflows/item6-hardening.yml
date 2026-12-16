@@ -122,6 +122,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.node-version'
+          package-manager-cache: false
+
+      - name: Install pinned npm
+        run: npm install --global npm@10.9.9
+
+      - name: Install locked production build dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       - name: Build deployable artifact
         run: npm run build:production
 
