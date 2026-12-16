@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { computeDeploymentSourceDigest, computeDeploymentArtifactDigest } from "./deployment-artifact.mjs";
 import { resolveReleaseMetadata } from "./release-metadata.mjs";
 import { createConsoleBundle } from "./console-bundle.mjs";
+import { minifyProductionAssets } from "./minify-assets.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
@@ -120,6 +121,21 @@ compactCssFiles([
   join(consoleDir, "lib", "tokens.css"),
   join(widgetDir, "cognipal-widget.css"),
 ]);
+
+await minifyProductionAssets({
+  javascriptFiles: [
+    join(consoleDir, "app.js"),
+    join(siteDir, "root-redirect.js"),
+    join(widgetDir, "cognipal-widget.js"),
+    join(dist, "gateway", "build-meta.js"),
+    join(dist, "gateway", "index.js"),
+  ],
+  cssFiles: [
+    join(consoleDir, "styles.css"),
+    join(consoleDir, "lib", "tokens.css"),
+    join(widgetDir, "cognipal-widget.css"),
+  ],
+});
 
 const manifest = {
   name: "AIMS-UI",
