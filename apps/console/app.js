@@ -879,11 +879,18 @@ function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
   const m = state.intelligenceState || {}, r = m.reflectionReport || {}, shadow = m.shadowGovernance;
+  const autonomy = shadow?.autonomy || {};
+  const recommendation = autonomy.freezeRecommended === true ? "Freeze recommended"
+    : autonomy.demotionRecommended === true ? "Demotion recommended"
+    : "No recommendation";
+  const promotion = autonomy.promotionEligible === true ? "Promotion is available."
+    : "Existing policy remains authoritative; no promotion is available.";
   const shadowPanel = shadow?.mode === "shadow_only" ? staticMarkup("intelligence-shadow",
     escapeHtml(titleCase(shadow.calibration?.state || "unavailable")),
     escapeHtml(Array.isArray(shadow.recommendations) ? shadow.recommendations.length : "Unavailable"),
     escapeHtml(Array.isArray(shadow.lessons) ? shadow.lessons.length : "Unavailable"),
-    shadow.autonomy?.freezeRecommended === true ? "Freeze recommended" : shadow.autonomy?.demotionRecommended === true ? "Demotion recommended" : "No recommendation")
+    escapeHtml(recommendation),
+    escapeHtml(promotion))
     : staticMarkup("intelligence-shadow-inactive", shadow?.mode === "disabled" ? "Disabled" : "Unavailable");
   const selfModelPanel = staticMarkup("intelligence-self-model", ...[
     m.competence?.proven, m.competence?.insufficientData, m.competence?.degraded,
