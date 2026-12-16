@@ -138,6 +138,7 @@ const state = {
   intelligenceState: null,
   outcomeEvidence: null,
   breakerEvidence: null,
+  lessonEvidence: null,
   intelligenceDigestUnavailable: false,
   intelligenceDigestError: null,
   socialStatus: null,
@@ -896,6 +897,28 @@ function intelligenceBreakerPanel() {
     canRelease ? staticMarkup("intelligence-breaker-release") : "");
 }
 
+function intelligenceLessonsPanel() {
+  const role = state.bootstrap?.identity?.role;
+  if (role !== "admin" && role !== "reviewer") return "";
+  const e = state.lessonEvidence || {}, result = e.result, detail = e.detail;
+  const validId = id => /^les_[0-9a-hjkmnp-tv-z]{26}$/.test(id);
+  const rows = result?.enabled === true && Array.isArray(result.lessons) ? result.lessons.filter(row => row && validId(row.id)) : [];
+  const message = e.loading ? "Loading AIMS evidence…" : e.error || (!result ? "Load current lessons to inspect their evidence." :
+    result.enabled === false ? "Lesson learning disabled." : result.enabled === true ? `${result.total ?? "Unavailable"} current and retired lessons.` : "Lesson status unavailable.");
+  const options = rows.map(row => `<option value="${row.id}" ${detail?.id === row.id ? "selected" : ""}>${escapeHtml(
+    [channelLabel(row.scope?.channel),titleCase(row.category || ""),titleCase(row.status || "")].join(" · "))}</option>`).join("");
+  const next = Number.isSafeInteger(result?.nextOffset) ? `<button class="button secondary" data-lessons-next="${result.nextOffset}">Next page</button>` : "";
+  const list = e.loading ? "" : options ? staticMarkup("intelligence-lesson-select",options,"",next) : "";
+  const references = Array.isArray(detail?.evidence) ? detail.evidence.map(row =>
+    `<li>${escapeHtml(row.decision_id)} · ${escapeHtml(row.correction_id)}</li>`).join("") : "";
+  const inspected = !e.loading && detail && validId(detail.id) ? staticMarkup("intelligence-lesson-detail",
+    escapeHtml(titleCase(detail.category || "")),escapeHtml(titleCase(detail.status || "")),
+    escapeHtml(detail.supportCount ?? "Unavailable"),escapeHtml(detail.statement || ""),
+    references ? `<ul>${references}</ul>${detail.evidenceTruncated ? "<p>Limited to 20 references.</p>" : ""}` : "No current evidence references.",
+    role === "admin" ? staticMarkup("intelligence-lesson-disposition") : "") : "";
+  return staticMarkup("intelligence-lessons",e.loading ? "disabled" : "",escapeHtml(message),list,inspected);
+}
+
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
@@ -910,10 +933,12 @@ function analyticsView() {
   const scoreText = value => Number.isFinite(value) ? value.toFixed(3) : "Unavailable";
   const exactSummary = exact?.global?.raw ? `Holdout: ${exact.global.holdoutCount ?? "Unavailable"} · Brier: ${scoreText(exact.global.raw.brier)}`
     + ` · ECE: ${scoreText(exact.global.raw.expectedCalibrationError)}` : "Exact calibration unavailable.";
+  const lessonCount = !Array.isArray(shadow?.lessons) ? "Unavailable" : shadow.governedLessons
+    ? shadow.lessons.filter(lesson => lesson?.status === "candidate").length + (shadow.governedLessons.truncated ? "+" : "") : shadow.lessons.length;
   const shadowPanel = shadow?.mode === "shadow_only" ? staticMarkup("intelligence-shadow",
     escapeHtml(titleCase(shadow.calibration?.state || "unavailable")),
     escapeHtml(Array.isArray(shadow.recommendations) ? shadow.recommendations.length : "Unavailable"),
-    escapeHtml(Array.isArray(shadow.lessons) ? shadow.lessons.length : "Unavailable"),
+    escapeHtml(lessonCount),
     escapeHtml(recommendation),
     escapeHtml(promotion), escapeHtml(exactSummary))
     : staticMarkup("intelligence-shadow-inactive", shadow?.mode === "disabled" ? "Disabled" : "Unavailable");
@@ -964,6 +989,7 @@ function analyticsView() {
     ${selfModelPanel}
     ${shadowPanel}
     ${intelligenceBreakerPanel()}
+    ${intelligenceLessonsPanel()}
     ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
       countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
       metrics.newsletterRequests
@@ -1690,6 +1716,10 @@ function bindEvents() {
   root.querySelectorAll("[data-resolve-quarantine-id]").forEach((button) => button.addEventListener("click", () => closeQuarantine(button.dataset.resolveQuarantineId, "resolve")));
   root.querySelectorAll("[data-dismiss-quarantine-id]").forEach((button) => button.addEventListener("click", () => closeQuarantine(button.dataset.dismissQuarantineId, "dismiss")));
   root.querySelectorAll("[data-replay-id]").forEach((button) => button.addEventListener("click", () => replayQuarantine(button.dataset.replayId)));
+  root.querySelector("[data-load-lessons]")?.addEventListener("click", () => loadGovernedLessons());
+  root.querySelector("[data-lessons-next]")?.addEventListener("click", event => loadGovernedLessons(Number(event.currentTarget.dataset.lessonsNext)));
+  root.querySelector("[data-inspect-lesson]")?.addEventListener("submit", inspectGovernedLesson);
+  root.querySelector("[data-lesson-disposition]")?.addEventListener("submit", disposeGovernedLesson);
   root.querySelector("[data-breaker-status]")?.addEventListener("submit", checkIntelligenceBreaker);
   root.querySelector("[data-breaker-status] select")?.addEventListener("change", event => {
     state.breakerEvidence = {channel:event.currentTarget.value};
@@ -1973,6 +2003,35 @@ async function releaseIntelligenceBreaker(event) {
   } finally {
     if (state.breakerEvidence === evidence) await refreshIntelligenceBreaker(evidence.channel);
   }
+}
+
+async function loadGovernedLessons(offset = 0) {
+  const e = {loading:true,offset};
+  state.lessonEvidence = e; render();
+  try { e.result = await client.intelligenceLessons(offset); }
+  catch (error) { e.error = error.message || "Lessons unavailable."; }
+  finally { e.loading=false; if(state.lessonEvidence===e)render(); }
+}
+
+async function inspectGovernedLesson(event) {
+  event.preventDefault();
+  const e=state.lessonEvidence, id=new FormData(event.currentTarget).get("lessonId");
+  if (!e || e.loading || !e.result?.lessons?.some(row=>row.id===id)) return;
+  e.loading=true; e.detail=null; e.error=null; render();
+  try { const result=await client.intelligenceLesson(id); if(result.lesson?.id===id)e.detail=result.lesson; }
+  catch(error){e.error=error.message || "Lesson evidence unavailable.";}
+  finally{e.loading=false;if(state.lessonEvidence===e)render();}
+}
+
+async function disposeGovernedLesson(event) {
+  event.preventDefault();
+  const e=state.lessonEvidence, form=new FormData(event.currentTarget), disposition=form.get("disposition");
+  if(state.bootstrap?.identity?.role!=="admin" || !e?.detail?.id || e.loading
+    || !["retired","deleted"].includes(disposition) || form.get("confirmed")!=="yes") return;
+  e.loading=true;render();
+  try {await client.disposeIntelligenceLesson(e.detail.id,disposition);toast("Lesson disposition recorded.");}
+  catch(error){toast(error.message || "Lesson disposition refused.","error");}
+  finally{if(state.lessonEvidence===e)await loadGovernedLessons(e.offset);}
 }
 
 async function openContact(contactId) {

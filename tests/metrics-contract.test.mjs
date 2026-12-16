@@ -234,3 +234,24 @@ test("breaker status is backend-authoritative and only administrators can releas
   assert.match(h.screen.html,/Safety evidence unavailable/);
   assert.doesNotMatch(h.screen.html,/data-breaker-release/);
 });
+
+
+test("lesson controls use AIMS evidence, escape content, distinguish missing support and restrict dispositions",async()=>{
+  const h=await analyticsHarness({metrics:async()=>envelope()});await h.context.loadMetrics();
+  const id="les_"+"a".repeat(26);
+  const lesson={id,category:"tone",scope:{channel:"email"},status:"candidate",supportCount:5};
+  h.state.bootstrap={identity:{role:"reviewer"}};
+  h.state.lessonEvidence={result:{enabled:true,total:1,lessons:[lesson]},detail:{...lesson,
+    statement:"<script>bad</script>",supportCount:null,evidence:[{decision_id:"<untrusted>",correction_id:"cor_one"}]}};
+  h.context.render();
+  assert.match(h.screen.html,/Governed lessons/);
+  assert.match(h.screen.html,/Support: Unavailable/);
+  assert.match(h.screen.html,/&lt;script&gt;bad&lt;\/script&gt;/);
+  assert.doesNotMatch(h.screen.html,/<script>bad/);
+  assert.doesNotMatch(h.screen.html,/data-lesson-disposition/);
+  h.state.bootstrap.identity.role="admin";h.context.render();
+  assert.match(h.screen.html,/data-lesson-disposition/);
+  h.state.lessonEvidence={result:{enabled:false}};h.context.render();
+  assert.match(h.screen.html,/Lesson learning disabled/);
+  assert.doesNotMatch(h.screen.html,/data-lesson-disposition/);
+});

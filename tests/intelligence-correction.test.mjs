@@ -90,3 +90,23 @@ test("breaker release demands current verified admin incident and confirmation",
   await ctx.releaseIntelligenceBreaker(event);
   assert.deepEqual(JSON.parse(JSON.stringify(sent)),[["email",token]]);
 });
+
+
+test("lesson retirement and deletion require an exact current lesson, administrator and confirmation",async()=>{
+  const start=app.indexOf("async function disposeGovernedLesson(event)"),end=app.indexOf("async function openContact(",start);
+  const sent=[],id="les_"+"a".repeat(26);
+  const state={bootstrap:{identity:{role:"reviewer"}},lessonEvidence:{detail:{id},offset:0}};
+  const data=new Map([["disposition","deleted"]]);
+  const ctx={state,client:{async disposeIntelligenceLesson(...args){sent.push(args);}},
+    render(){},toast(){},loadGovernedLessons:async()=>{},FormData:class{constructor(){return data;}}};
+  vm.createContext(ctx);
+  vm.runInContext(app.slice(start,end)+";this.disposeGovernedLesson=disposeGovernedLesson",ctx);
+  const event={preventDefault(){},currentTarget:{}};
+  await ctx.disposeGovernedLesson(event);assert.equal(sent.length,0);
+  state.bootstrap.identity.role="admin";
+  await ctx.disposeGovernedLesson(event);assert.equal(sent.length,0);
+  data.set("confirmed","yes");data.set("disposition","active");
+  await ctx.disposeGovernedLesson(event);assert.equal(sent.length,0);
+  data.set("disposition","deleted");await ctx.disposeGovernedLesson(event);
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)),[[id,"deleted"]]);
+});

@@ -533,6 +533,13 @@
   <template id="settings-display"><section class="panel settings-card"><h3>Display</h3>
 <label><input type="checkbox" data-density-toggle {{0}}> Comfortable spacing</label></section></template>
     <template id="intelligence-shadow"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Learning governance</strong><span>Shadow only</span></div></header><p>Calibration: {{0}} · Parameter recommendations: {{1}} · Inactive lesson candidates: {{2}}.</p><p>{{3}}. {{4}}</p><p>{{5}}</p></section></template>
+    <template id="intelligence-lessons"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Governed lessons</strong><span>Inactive only</span></div></header>
+      <button class="button secondary" type="button" data-load-lessons data-slot-0="">Load lessons</button><p role="status">{{1}}</p>{{2}}{{3}}</section></template>
+    <template id="intelligence-lesson-select"><form data-inspect-lesson><label>Lesson<select name="lessonId" required><option value="">Choose a lesson</option>{{0}}</select></label>
+      <button class="button secondary" data-slot-1="" type="submit">Inspect</button></form>{{2}}</template>
+    <template id="intelligence-lesson-detail"><p><strong>{{0}}</strong> · {{1}} · Support: {{2}}</p><p>{{3}}</p><details><summary>Training evidence references</summary>{{4}}</details>{{5}}</template>
+    <template id="intelligence-lesson-disposition"><form data-lesson-disposition><label>Disposition<select name="disposition" required><option value="">Choose</option><option value="retired">Retire</option><option value="deleted">Delete</option></select></label>
+      <label><input type="checkbox" name="confirmed" value="yes" required> I confirm this exact lesson disposition.</label><button class="button secondary" type="submit">Apply disposition</button></form></template>
     <template id="intelligence-breaker"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Safety breaker</strong><span>Comms Hub channels only</span></div></header>
       <form data-breaker-status><label>Channel<select name="channel" required>{{0}}</select></label><button class="button secondary" type="submit" data-slot-1="">Check status</button></form>
       <p role="status">{{2}}</p>{{3}}</section></template>
