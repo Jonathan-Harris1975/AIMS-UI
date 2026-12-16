@@ -268,3 +268,18 @@ test("operator outcome API uses an exact decision and sends only confirmed struc
   assert.equal(captured.options.method, "POST");
   assert.deepEqual(JSON.parse(captured.options.body), {outcome:"resolved",independentEvidenceConfirmed:true});
 });
+
+
+test("breaker reads exact channel and release submits only reviewed incident token", async () => {
+  const calls = [];
+  const client = new AimsCommsClient({baseUrl:"/console/api",fetchImpl:async (url, options) => {
+    calls.push({url,method:options.method,body:options.body});
+    return new Response(JSON.stringify({ok:true,enabled:true,state:{available:true,critical:null}}),{status:200});
+  }});
+  await client.intelligenceBreaker("email");
+  await client.releaseIntelligenceBreaker("email","brk_123");
+  assert.equal(calls[0].url,"/console/api/intelligence/circuit-breakers/email");
+  assert.equal(calls[1].url,"/console/api/intelligence/circuit-breakers/email/release");
+  assert.equal(calls[1].method,"POST");
+  assert.deepEqual(JSON.parse(calls[1].body),{incidentToken:"brk_123",reviewConfirmed:true});
+});

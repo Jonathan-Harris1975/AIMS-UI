@@ -137,6 +137,7 @@ const state = {
   intelligenceDigest: null,
   intelligenceState: null,
   outcomeEvidence: null,
+  breakerEvidence: null,
   intelligenceDigestUnavailable: false,
   intelligenceDigestError: null,
   socialStatus: null,
@@ -876,6 +877,25 @@ function quarantineView() {
   `);
 }
 
+function intelligenceBreakerPanel() {
+  const role = state.bootstrap?.identity?.role;
+  if (role !== "admin" && role !== "reviewer") return "";
+  const evidence = state.breakerEvidence || {};
+  const channels = ["chat","email","form","facebook","instagram","youtube","linkedin","x","threads","tiktok"];
+  const options = channels.map(channel => `<option value="${channel}" ${channel === evidence.channel ? "selected" : ""}>${escapeHtml(channelLabel(channel))}</option>`).join("");
+  const report = evidence.result;
+  const critical = report?.state?.critical;
+  const canRelease = role === "admin" && !evidence.loading && report?.enabled === true
+    && report.state?.available === true && ["wrong_autonomous_action","privacy_incident","policy_breach"].includes(critical)
+    && /^brk_[0-9a-hjkmnp-tv-z]{26}$/.test(report.state.incidentToken);
+  const text = evidence.loading ? "Checking AIMS…" : evidence.error || (!report ? "Check a channel for current safety status."
+    : report.enabled === false ? "Breaker disabled." : report.enabled !== true || report.state?.available !== true || !("critical" in report.state) ? "Safety evidence unavailable."
+    : critical ? `Frozen: ${titleCase(critical)} · ${report.state.criticalCount ?? "Unavailable"} critical facts.`
+    : "No current breaker hold. Existing policy remains authoritative.");
+  return staticMarkup("intelligence-breaker", options, evidence.loading ? "disabled" : "", escapeHtml(evidence.channel ? `${channelLabel(evidence.channel)}: ${text}` : text),
+    canRelease ? staticMarkup("intelligence-breaker-release") : "");
+}
+
 function analyticsView() {
   const metrics = state.metrics;
   const digest = state.intelligenceDigest;
@@ -943,6 +963,7 @@ function analyticsView() {
     ${staticMarkup(digestTemplate, digestMessage, ...digestValues)}
     ${selfModelPanel}
     ${shadowPanel}
+    ${intelligenceBreakerPanel()}
     ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
       countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
       metrics.newsletterRequests
@@ -1669,6 +1690,12 @@ function bindEvents() {
   root.querySelectorAll("[data-resolve-quarantine-id]").forEach((button) => button.addEventListener("click", () => closeQuarantine(button.dataset.resolveQuarantineId, "resolve")));
   root.querySelectorAll("[data-dismiss-quarantine-id]").forEach((button) => button.addEventListener("click", () => closeQuarantine(button.dataset.dismissQuarantineId, "dismiss")));
   root.querySelectorAll("[data-replay-id]").forEach((button) => button.addEventListener("click", () => replayQuarantine(button.dataset.replayId)));
+  root.querySelector("[data-breaker-status]")?.addEventListener("submit", checkIntelligenceBreaker);
+  root.querySelector("[data-breaker-status] select")?.addEventListener("change", event => {
+    state.breakerEvidence = {channel:event.currentTarget.value};
+    render();
+  });
+  root.querySelector("[data-breaker-release]")?.addEventListener("submit", releaseIntelligenceBreaker);
   root.querySelector('[data-action="load-metrics"]')?.addEventListener("click", loadMetrics);
   root.querySelector('[data-action="load-social-status"]')?.addEventListener("click", loadSocialStatus);
   root.querySelector('[data-action="reconcile-social"]')?.addEventListener("click", reconcileSocial);
@@ -1903,6 +1930,49 @@ async function submitIntelligenceOutcome(event) {
   } catch (error) {
     toast(error.message || "Outcome could not be recorded.", "error");
   } finally { submit.disabled = false; }
+}
+
+async function checkIntelligenceBreaker(event) {
+  event.preventDefault();
+  if (state.breakerEvidence?.loading) return;
+  const channel = new FormData(event.currentTarget).get("channel");
+  await refreshIntelligenceBreaker(channel);
+}
+
+async function refreshIntelligenceBreaker(channel) {
+  const evidence = {channel, loading:true};
+  state.breakerEvidence = evidence;
+  render();
+  try {
+    evidence.result = await client.intelligenceBreaker(channel);
+  } catch (error) {
+    evidence.error = error.message || "Safety status unavailable.";
+  } finally {
+    evidence.loading = false;
+    if (state.breakerEvidence === evidence) render();
+  }
+}
+
+async function releaseIntelligenceBreaker(event) {
+  event.preventDefault();
+  const evidence = state.breakerEvidence;
+  const token = evidence?.result?.state?.incidentToken;
+  // Do not reuse a release form after a status refresh or an identity change.
+  if (state.bootstrap?.identity?.role !== "admin" || evidence?.loading || !token
+      || evidence.result.enabled !== true || evidence.result.state.available !== true
+      || !["wrong_autonomous_action","privacy_incident","policy_breach"].includes(evidence.result.state.critical)
+      || !/^brk_[0-9a-hjkmnp-tv-z]{26}$/.test(token)
+      || new FormData(event.currentTarget).get("reviewed") !== "yes") return;
+  evidence.loading = true;
+  render();
+  try {
+    const result = await client.releaseIntelligenceBreaker(evidence.channel, token);
+    toast(result.released === true ? "Reviewed breaker incident released." : "Breaker remains held; review current evidence.");
+  } catch (error) {
+    toast(error.message || "Breaker release refused.", "error");
+  } finally {
+    if (state.breakerEvidence === evidence) await refreshIntelligenceBreaker(evidence.channel);
+  }
 }
 
 async function openContact(contactId) {
