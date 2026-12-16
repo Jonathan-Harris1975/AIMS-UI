@@ -283,3 +283,20 @@ test("breaker reads exact channel and release submits only reviewed incident tok
   assert.equal(calls[1].method,"POST");
   assert.deepEqual(JSON.parse(calls[1].body),{incidentToken:"brk_123",reviewConfirmed:true});
 });
+
+
+test("governed lesson API is read-only except an exact fixed disposition",async()=>{
+  const calls=[];
+  const client=new AimsCommsClient({baseUrl:"/console/api",fetchImpl:async (url,options)=>{
+    calls.push({url,method:options.method,body:options.body});
+    return new Response(JSON.stringify({ok:true}),{status:200});
+  }});
+  await client.intelligenceLessons(50);
+  await client.intelligenceLesson("les_one");
+  await client.disposeIntelligenceLesson("les_one","deleted");
+  assert.equal(calls[0].url,"/console/api/intelligence/lessons?offset=50");
+  assert.equal(calls[1].url,"/console/api/intelligence/lessons/les_one");
+  assert.equal(calls[2].url,"/console/api/intelligence/lessons/les_one/disposition");
+  assert.equal(calls[2].method,"POST");
+  assert.deepEqual(JSON.parse(calls[2].body),{disposition:"deleted"});
+});

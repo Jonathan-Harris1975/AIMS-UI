@@ -140,6 +140,13 @@ export class AimsCommsClient {
       method: "POST", body: { outcome, independentEvidenceConfirmed: true },
     });
   }
+  intelligenceLessons(offset = 0) { return this.request("/intelligence/lessons", { query:{offset} }); }
+  intelligenceLesson(lessonId) { return this.request(`/intelligence/lessons/${encodeURIComponent(lessonId)}`); }
+  disposeIntelligenceLesson(lessonId, disposition) {
+    return this.request(`/intelligence/lessons/${encodeURIComponent(lessonId)}/disposition`, {
+      method:"POST", body:{disposition},
+    });
+  }
   intelligenceBreaker(channel) {
     return this.request(`/intelligence/circuit-breakers/${encodeURIComponent(channel)}`);
   }
