@@ -42,3 +42,26 @@ test("correction submission sends only selected fixed fields to AIMS and restore
   assert.equal(form.didReset, true);
   assert.equal(toastMessage, "Correction recorded for decision dec_456.");
 });
+
+test("verified outcome submission requires explicit confirmation for an exact decision", async () => {
+  const start = app.indexOf("async function submitIntelligenceOutcome(event)");
+  const end = app.indexOf("async function openContact(", start);
+  const sent = [];
+  let data = new Map([["decisionId","dec_123"],["outcome","privacy_incident"]]);
+  const button = {disabled:false}, form = {querySelector: () => button, reset() {}};
+  const context = {client:{async recordIntelligenceOutcome(...args) {sent.push(args);}},
+    toast() {}, loadIntelligenceOutcomes: async () => {}, FormData: class { constructor() { return data; } }};
+  vm.createContext(context);
+  vm.runInContext(`${app.slice(start,end)}; this.submitIntelligenceOutcome = submitIntelligenceOutcome;`, context);
+  const event = {preventDefault() {},currentTarget:form};
+  await context.submitIntelligenceOutcome(event);
+  assert.equal(sent.length,0);
+  data.set("verified","yes");
+  await context.submitIntelligenceOutcome(event);
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [["dec_123","privacy_incident"]]);
+  assert.equal(button.disabled,false);
+  assert.match(html,/data-outcome-adjudication/);
+  assert.match(html,/name="verified" value="yes" required/);
+  assert.match(app,/const canReviewOutcome = canApprove && latestAutoSent && !isOutreach/);
+  assert.match(app,/status.shadowGovernance\?\.mode === "shadow_only" && linked.enabled === true/);
+});

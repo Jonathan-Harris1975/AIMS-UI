@@ -254,3 +254,17 @@ test("intelligence correction uses the conversation-scoped AIMS endpoint", async
   assert.match(captured.options.headers.get("idempotency-key"), /^ui-/);
 });
 
+
+test("operator outcome API uses an exact decision and sends only confirmed structured evidence", async () => {
+  let captured;
+  const client = new AimsCommsClient({ baseUrl: "/console/api", fetchImpl: async (url, options) => {
+    captured = {url,options};
+    return new Response(JSON.stringify({ok:true}), {headers: {"content-type":"application/json"}});
+  } });
+  await client.intelligenceDecisions("cnv/123");
+  assert.equal(captured.url, "/console/api/intelligence/conversations/cnv%2F123/decisions?limit=50");
+  await client.recordIntelligenceOutcome("dec/456", "resolved");
+  assert.equal(captured.url, "/console/api/intelligence/decisions/dec%2F456/outcomes");
+  assert.equal(captured.options.method, "POST");
+  assert.deepEqual(JSON.parse(captured.options.body), {outcome:"resolved",independentEvidenceConfirmed:true});
+});
