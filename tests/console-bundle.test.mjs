@@ -48,3 +48,35 @@ test("production console bundler refuses to omit an API method used by the app",
     app,
   }), /app uses a client method omitted from its production bundle: queue/);
 });
+
+test("production console bundler fails closed for bracket, destructuring and alias use", async () => {
+  const apiClient = await source("../packages/api-client/index.js");
+  const format = await source("../packages/shared/format.js");
+  const contracts = await source("../packages/shared/contracts.js");
+  const app = await source("../apps/console/app.js");
+  const uses = [
+    "client?.queue();\n",
+    "client[\"queue\"]();\n",
+    "client?.['queue']();\n",
+    "client?.[`queue`]();\n",
+    "const { queue } = client;\nqueue();\n",
+    "const { queue: queued } = client;\nqueued();\n",
+    "const queued = client.queue;\nqueued();\n",
+    "const queued = client[\"queue\"];\nqueued();\n",
+  ];
+  for (const use of uses) {
+    assert.throws(
+      () => createConsoleBundle({ apiClient, format, contracts, app: app + "\n" + use }),
+      /app uses a client method omitted from its production bundle: queue/,
+      use.trim(),
+    );
+  }
+});
+
+test("production console bundler still allows bracket use of a retained method", async () => {
+  const apiClient = await source("../packages/api-client/index.js");
+  const format = await source("../packages/shared/format.js");
+  const contracts = await source("../packages/shared/contracts.js");
+  const app = (await source("../apps/console/app.js")) + "\nclient[\"workspace\"](id);\n";
+  assert.doesNotThrow(() => createConsoleBundle({ apiClient, format, contracts, app }));
+});

@@ -10,7 +10,7 @@ const unusedConsoleClientMethods = Object.freeze([
   ["archivedConversation", "  archivedConversation(conversationId) { return this.request(`/archives/conversations/${encodeURIComponent(conversationId)}`); }\n"],
   ["workflowDefinitions", "  workflowDefinitions(query = {}) { return this.request(\"/workflow-definitions\", { query }); }\n"],
   ["escalations", "  escalations(query = {}) { return this.request(\"/escalations\", { query }); }\n"],
-  ["search", "  search(query, filters = {}) { return this.request(\"/search\", { query: { q: query, query, ...filters } }); }\n"],
+  ["search", "  search(query, filters = {}) { return this.request(\"/search\", { query: { q: query, ...filters } }); }\n"],
   ["takeover",
     "  takeover(conversationId, mode) {\n"
   + "    return this.request(`/conversations/${encodeURIComponent(conversationId)}/chat/takeover`, {\n"
@@ -21,10 +21,29 @@ const unusedConsoleClientMethods = Object.freeze([
   + "  }\n"],
 ]);
 
+// Fail-closed usage scan for the methods stripped from the bundle. Covered forms:
+//   client.queue(...)            client?.queue(...)
+//   client["queue"](...)         client?.['queue'](...)  client?.[`queue`](...)
+//   const queue = client.queue   (aliasing: the client.queue site is caught)
+//   const { queue } = client     const { queue: queueAlias } = client
+// Not covered (do not introduce without extending this scan or switching to
+// an AST check): dynamic keys such as client["qu" + "eue"] or
+// client[methodName], Reflect.get(client, "queue"), or indirect access
+// through another object.
+function consoleAppUsesClientMethod(app, name) {
+  const method = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const patterns = [
+    new RegExp(`\\bclient\\s*\\??\\.\\s*${method}\\b`),
+    new RegExp(`\\bclient\\s*\\??\\.?\\[\\s*(["'\`])${method}\\1\\s*\\]`),
+    new RegExp(`\\{[^}]*\\b${method}\\b[^}]*\\}\\s*=\\s*client\\b`),
+  ];
+  return patterns.some((pattern) => pattern.test(app));
+}
+
 function stripUnusedConsoleClientMethods(apiClient, app) {
   let result = apiClient;
   for (const [name, declaration] of unusedConsoleClientMethods) {
-    if (app.includes(`client.${name}`) || app.includes(`client?.${name}`)) {
+    if (consoleAppUsesClientMethod(app, name)) {
       throw new Error(`Console app uses a client method omitted from its production bundle: ${name}`);
     }
     const first = result.indexOf(declaration);
