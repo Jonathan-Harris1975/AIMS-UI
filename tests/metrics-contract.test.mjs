@@ -178,3 +178,35 @@ test("shadow governance is read-only and distinguishes disabled, unavailable and
   await harness.context.loadMetrics();
   assert.match(harness.screen.html, /Learning governance.*Unavailable/s);
 });
+
+test("shadow governance renders demotion recommendation and real counts", async () => {
+  const harness = await analyticsHarness({
+    metrics: async () => envelope(),
+    intelligenceDigest: async () => ({ digest: { enabled: true }, shadowGovernance: {
+      mode: "shadow_only", calibration: {state: "measured"}, recommendations: [{ id: "a" }, { id: "b" }], lessons: [{ id: "x" }],
+      autonomy: { freezeRecommended: false, demotionRecommended: true, promotionEligible: false },
+    } }),
+  });
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html, /Learning governance/);
+  assert.match(harness.screen.html, /Demotion recommended/);
+  assert.match(harness.screen.html, /Parameter recommendations: 2/);
+  assert.match(harness.screen.html, /Inactive lesson candidates: 1/);
+  assert.match(harness.screen.html, /no promotion is available/);
+});
+
+test("shadow governance treats missing arrays as unavailable and exposes promotion eligibility", async () => {
+  const harness = await analyticsHarness({
+    metrics: async () => envelope(),
+    intelligenceDigest: async () => ({ digest: { enabled: true }, shadowGovernance: {
+      mode: "shadow_only", calibration: {state: "insufficient_data"}, lessons: [],
+      autonomy: { freezeRecommended: false, demotionRecommended: false, promotionEligible: true },
+    } }),
+  });
+  await harness.context.loadMetrics();
+  assert.match(harness.screen.html, /Learning governance/);
+  assert.match(harness.screen.html, /No recommendation/);
+  assert.match(harness.screen.html, /Parameter recommendations: Unavailable/);
+  assert.match(harness.screen.html, /Inactive lesson candidates: 0/);
+  assert.match(harness.screen.html, /Promotion is available/);
+});
