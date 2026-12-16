@@ -65,3 +65,28 @@ test("verified outcome submission requires explicit confirmation for an exact de
   assert.match(app,/const canReviewOutcome = canApprove && latestAutoSent && !isOutreach/);
   assert.match(app,/status.shadowGovernance\?\.mode === "shadow_only" && linked.enabled === true/);
 });
+
+
+test("breaker release demands current verified admin incident and confirmation", async () => {
+  const start = app.indexOf("async function releaseIntelligenceBreaker(event)");
+  const end = app.indexOf("async function openContact(",start);
+  const sent = [], token = "brk_"+"a".repeat(26);
+  const state = {bootstrap:{identity:{role:"reviewer"}},breakerEvidence:{channel:"email",result:{enabled:true,state:{
+    available:true,critical:"privacy_incident",incidentToken:token
+  }}}};
+  let data = new Map([["reviewed","yes"]]);
+  const ctx = {state,client:{async releaseIntelligenceBreaker(...args){sent.push(args);return {released:true};}},
+    render(){},toast(){},refreshIntelligenceBreaker:async()=>{},FormData:class{constructor(){return data;}}};
+  vm.createContext(ctx);
+  vm.runInContext(app.slice(start,end)+";this.releaseIntelligenceBreaker=releaseIntelligenceBreaker",ctx);
+  const event = {preventDefault(){},currentTarget:{}};
+  await ctx.releaseIntelligenceBreaker(event);
+  assert.equal(sent.length,0);
+  state.bootstrap.identity.role = "admin";
+  data = new Map();
+  await ctx.releaseIntelligenceBreaker(event);
+  assert.equal(sent.length,0);
+  data.set("reviewed","yes");
+  await ctx.releaseIntelligenceBreaker(event);
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)),[["email",token]]);
+});

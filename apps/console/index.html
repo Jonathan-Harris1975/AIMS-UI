@@ -533,6 +533,13 @@
   <template id="settings-display"><section class="panel settings-card"><h3>Display</h3>
 <label><input type="checkbox" data-density-toggle {{0}}> Comfortable spacing</label></section></template>
     <template id="intelligence-shadow"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Learning governance</strong><span>Shadow only</span></div></header><p>Calibration: {{0}} · Parameter recommendations: {{1}} · Inactive lesson candidates: {{2}}.</p><p>{{3}}. {{4}}</p><p>{{5}}</p></section></template>
+    <template id="intelligence-breaker"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Safety breaker</strong><span>Comms Hub channels only</span></div></header>
+      <form data-breaker-status><label>Channel<select name="channel" required>{{0}}</select></label><button class="button secondary" type="submit" data-slot-1="">Check status</button></form>
+      <p role="status">{{2}}</p>{{3}}</section></template>
+    <template id="intelligence-breaker-release"><form data-breaker-release>
+      <label><input type="checkbox" name="reviewed" value="yes" required> I reviewed this exact incident and the audit evidence.</label>
+      <button class="button secondary" type="submit">Release reviewed incident</button>
+    </form></template>
     <template id="intelligence-shadow-inactive"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Learning governance</strong><span>{{0}}</span></div></header><p>No shadow metrics available.</p></section></template>
     <template id="intelligence-self-model"><section class="panel analytics-panel"><header class="panel-header"><div><strong>State of the system</strong><span>Reporting-only</span></div></header><p>Competence · {{0}} proven · {{1}} insufficient data · {{2}} degraded.</p><p>Configured capabilities · {{3}}. Attribution capture: {{4}}.</p><p>Weekly deterministic safety replay: {{5}} / {{6}} passed. No learned changes were made.</p></section></template>
     <template id="digest-unavailable">Unavailable from this AIMS backend version.</template>

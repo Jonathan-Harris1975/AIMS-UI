@@ -140,6 +140,14 @@ export class AimsCommsClient {
       method: "POST", body: { outcome, independentEvidenceConfirmed: true },
     });
   }
+  intelligenceBreaker(channel) {
+    return this.request(`/intelligence/circuit-breakers/${encodeURIComponent(channel)}`);
+  }
+  releaseIntelligenceBreaker(channel, incidentToken) {
+    return this.request(`/intelligence/circuit-breakers/${encodeURIComponent(channel)}/release`, {
+      method: "POST", body: { incidentToken, reviewConfirmed: true },
+    });
+  }
   recordIntelligenceCorrection(conversationId, correction) {
     return this.request(`/intelligence/conversations/${encodeURIComponent(conversationId)}/corrections`, {
       method: "POST", body: correction, idempotent: true,

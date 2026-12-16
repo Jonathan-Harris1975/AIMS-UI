@@ -63,7 +63,7 @@ async function analyticsHarness(client) {
   const html = await readFile(new URL("../apps/console/index.html", import.meta.url), "utf8");
   const templates = new Map([...html.matchAll(/<template id="([^"]+)">([\s\S]*?)<\/template>/g)].map((match) => [match[1], match[2]]));
   const helper = app.slice(app.indexOf("function staticMarkup("), app.indexOf("function emptyState("));
-  const view = app.slice(app.indexOf("function analyticsView()"), app.indexOf("function manualMailView()"));
+  const view = app.slice(app.indexOf("function intelligenceBreakerPanel()"), app.indexOf("function manualMailView()"));
   const load = app.slice(app.indexOf("async function loadMetrics()"), app.indexOf("async function updateWorkspaceStatus("));
   client.intelligenceDigest ||= async () => { throw Object.assign(new Error("Digest route missing"), { status: 404 }); };
   const state = {
@@ -209,4 +209,28 @@ test("shadow governance treats missing arrays as unavailable and exposes promoti
   assert.match(harness.screen.html, /Parameter recommendations: Unavailable/);
   assert.match(harness.screen.html, /Inactive lesson candidates: 0/);
   assert.match(harness.screen.html, /Promotion is available/);
+});
+
+
+test("breaker status is backend-authoritative and only administrators can release an exact critical incident", async () => {
+  const h = await analyticsHarness({metrics:async () => envelope()});
+  await h.context.loadMetrics();
+  h.state.bootstrap = {identity:{role:"reviewer"}};
+  h.state.breakerEvidence = {channel:"email",result:{enabled:true,state:{
+    available:true,critical:"privacy_incident",criticalCount:1,incidentToken:"brk_"+"a".repeat(26)
+  }}};
+  h.context.render();
+  assert.match(h.screen.html,/Frozen: Privacy Incident/);
+  assert.doesNotMatch(h.screen.html,/data-breaker-release/);
+  h.state.bootstrap.identity.role = "admin";
+  h.context.render();
+  assert.match(h.screen.html,/data-breaker-release/);
+  h.state.breakerEvidence.result = {enabled:false};
+  h.context.render();
+  assert.match(h.screen.html,/Breaker disabled/);
+  assert.doesNotMatch(h.screen.html,/data-breaker-release/);
+  h.state.breakerEvidence.result = {enabled:true,state:{available:false}};
+  h.context.render();
+  assert.match(h.screen.html,/Safety evidence unavailable/);
+  assert.doesNotMatch(h.screen.html,/data-breaker-release/);
 });
