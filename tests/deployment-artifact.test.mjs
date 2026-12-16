@@ -30,9 +30,10 @@ test("payload digest detects edits, additions, deletions and rejects symbolic li
 test("production verification rejects altered payload and missing digest", async (t) => {
   const fixture = await mkdtemp(join(tmpdir(), "aims-verification-"));
   t.after(() => rm(fixture, { recursive: true, force: true }));
-  for (const path of ["scripts", "apps", "packages", "workers", "README.md", "THIRD_PARTY_NOTICES.md", "package.json", "wrangler.toml"]) {
+  for (const path of ["scripts", "apps", "packages", "workers", "README.md", "THIRD_PARTY_NOTICES.md", "package.json", "package-lock.json", "wrangler.toml"]) {
     await cp(join(root, path), join(fixture, path), { recursive: true });
   }
+  await cp(join(root, "node_modules"), join(fixture, "node_modules"), { recursive: true });
   const env = { ...process.env, AIMS_UI_RELEASE_SHA: "a".repeat(40), AIMS_UI_RELEASE_BRANCH: "main" };
   const run = (script) => spawnSync(process.execPath, [join(fixture, "scripts", script)], { cwd: fixture, env, encoding: "utf8" });
   const build = run("build-production.mjs");
