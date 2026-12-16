@@ -904,12 +904,17 @@ function intelligenceCompetencePanel() {
   const exact=r?.enabled===true && a && ["channel","intent","risk","policyVersion"].every(key=>r.cell?.[key]===cell[key]);
   let message=e.loading ? "Checking AIMS…" : e.error || "Enter the exact cell identifiers.";
   if (!e.loading && r) {
+    const held=exact && a.hold===true && (
+      (a.tier==="T0" && ["unavailable","degraded"].includes(a.state))
+      || (a.tier==="T1" && a.state==="insufficient_data"));
+    const inLimits=exact && a.hold===false && a.tier===null && a.state==="within_control_limits"
+      && a.promotionEligible===false && a.dataTruncated===false;
     if (r.enabled===false) message="Competence gate disabled.";
-    else if (!exact || typeof a.hold!=="boolean") message="Competence evidence unavailable.";
-    else if (a.hold && ["T0","T1"].includes(a.tier)) message=`Held: ${a.tier} · ${titleCase(a.reason || "Evidence unavailable")}`;
-    else if (!a.hold && a.state==="within_control_limits" && a.promotionEligible===false) message="Within control limits; existing policy remains authoritative. No promotion.";
+    else if (held) message=`Held: ${a.tier} · ${titleCase(a.reason || "Evidence unavailable")}`;
+    else if (inLimits) message="Within control limits; existing policy remains authoritative. No promotion.";
     else message="Competence evidence unavailable.";
-    if (exact && Number.isSafeInteger(a.recent?.labelled) && a.recent.labelled>=0) message+=` · Recent labelled: ${a.recent.labelled}`;
+    if ((held || inLimits) && a.state!=="unavailable" && a.dataTruncated===false
+        && Number.isSafeInteger(a.recent?.labelled) && a.recent.labelled>=0) message+=` · Recent labelled: ${a.recent.labelled}`;
   }
   return staticMarkup("intelligence-competence-control",...["channel","intent","risk","policyVersion"].map(key=>escapeHtml(cell[key] || "")),
     e.loading?"disabled":"",escapeHtml(message));
