@@ -212,6 +212,33 @@ test("shadow governance treats missing arrays as unavailable and exposes promoti
 });
 
 
+test("Competence cell view displays exact AIMS hold and distinguishes missing from zero",async()=>{
+  const h=await analyticsHarness({metrics:async()=>envelope()});await h.context.loadMetrics();
+  const cell={channel:"email",intent:"general_enquiry",risk:"low",policyVersion:"smart-response/v3"};
+  h.state.bootstrap={identity:{role:"reviewer"}};
+  h.state.competenceEvidence={cell,result:{enabled:true,cell,assessment:{state:"insufficient_data",hold:true,tier:"T1",reason:"competence_not_established",recent:{labelled:0},dataTruncated:false}}};
+  h.context.render();
+  assert.match(h.screen.html,/Held: T1/);assert.match(h.screen.html,/Recent labelled: 0/);
+  const valid=h.state.competenceEvidence.result.assessment;
+  for (const assessment of [
+    {state:"unavailable",hold:true,tier:"T0",reason:"competence_evidence_truncated",recent:{labelled:0},dataTruncated:true},
+    {...valid,state:"degraded",tier:"T0",reason:"recent_trusted_harm",dataTruncated:true},
+    {...valid,hold:"true"},
+    {...valid,dataTruncated:undefined},
+    {...valid,state:"unknown_contract_state"},
+    {...valid,state:"within_control_limits",hold:false,tier:null,promotionEligible:false,dataTruncated:true},
+  ]) {
+    h.state.competenceEvidence.result.assessment=assessment;h.context.render();
+    assert.doesNotMatch(h.screen.html,/Recent labelled:|Within control limits/);
+    if (assessment.tier==="T0") assert.match(h.screen.html,/Held: T0/);
+  }
+  h.state.competenceEvidence.result.assessment=valid;
+  h.state.competenceEvidence.result.cell={...cell,policyVersion:"stale"};h.context.render();
+  assert.match(h.screen.html,/Competence evidence unavailable/);assert.doesNotMatch(h.screen.html,/Recent labelled: 0/);
+  h.state.competenceEvidence.result={enabled:false};h.context.render();assert.match(h.screen.html,/Competence gate disabled/);
+  h.state.bootstrap.identity.role="operator";h.context.render();assert.doesNotMatch(h.screen.html,/data-competence-control/);
+});
+
 test("breaker status is backend-authoritative and only administrators can release an exact critical incident", async () => {
   const h = await analyticsHarness({metrics:async () => envelope()});
   await h.context.loadMetrics();
