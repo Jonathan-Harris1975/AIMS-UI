@@ -270,6 +270,22 @@ test("operator outcome API uses an exact decision and sends only confirmed struc
 });
 
 
+test("Controlled observation reads use the exact allowed report with no body or query",async()=>{
+  const calls=[];
+  const client=new AimsCommsClient({baseUrl:"/console/api",fetchImpl:async(url,options)=>{
+    calls.push([url,options]);return new Response(JSON.stringify({ok:true,state:"disabled"}),{status:200});
+  }});
+  for (const kind of ["faq-candidates","chat-handoff-observations","outreach-delivery-evidence"]) {
+    await client.intelligenceObservation(kind);
+    const [url,options]=calls.at(-1);
+    assert.equal(url,`/console/api/intelligence/${kind}`);
+    assert.equal(options.method,"GET");
+    assert.equal(options.body,undefined);
+  }
+  assert.throws(()=>client.intelligenceObservation("../unknown"),/Unknown intelligence observation/);
+  assert.equal(calls.length,3);
+});
+
 test("Competence status reads exact cell without a write or promotion",async()=>{
   let call;
   const client=new AimsCommsClient({baseUrl:"/console/api",fetchImpl:async(url,options)=>{

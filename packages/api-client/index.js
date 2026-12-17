@@ -148,6 +148,12 @@ export class AimsCommsClient {
       method:"POST", body:{disposition},
     });
   }
+  intelligenceObservation(kind) {
+    if (!["faq-candidates","chat-handoff-observations","outreach-delivery-evidence"].includes(kind)) {
+      throw new TypeError("Unknown intelligence observation.");
+    }
+    return this.request(`/intelligence/${kind}`);
+  }
   async intelligenceCompetenceControl(cell) {
     const {channel,intent,risk,policyVersion}=cell ?? {};
     if ([channel,intent,risk,policyVersion].some(value=>typeof value!=="string" || !value.trim())) {
