@@ -519,6 +519,41 @@ test("legacy identity verification receives the HttpOnly cookie token as a Beare
   }
 });
 
+test("new intelligence reads forward the exact paths and signed reviewer role through the gateway", async () => {
+  const originalFetch=globalThis.fetch, forwarded=[];
+  const origin="https://chat.jonathan-harris.online", upstream="https://aims.example.com";
+  const env={ENVIRONMENT:"production",AIMS_API_BASE_URL:upstream,AIMS_API_KEY:"fixture-key",
+    COMMS_HUB_RBAC_DELEGATION_SECRET:"fixture-secret",HIVE_IDENTITY_VERIFY_METHOD:"GET",CONSOLE_ALLOWED_ORIGINS:origin};
+  globalThis.fetch=async (target,init={})=>{
+    if (String(target)==="https://hive.jonathan-harris.online/api/auth/comms-identity") {
+      return Response.json({actor:"reviewer-fixture",role:"reviewer"});
+    }
+    const headers=new Headers(init.headers), path=new URL(target).pathname;
+    assert.equal(new URL(target).origin,upstream);
+    assert.equal(new URL(target).search,"");
+    assert.equal(init.method,"GET");
+    assert.equal(headers.get("x-comms-hub-role"),"reviewer");
+    assert.equal(headers.get("x-comms-hub-signature"),await delegatedIdentitySignature({
+      method:"GET",path,role:"reviewer",actor:"reviewer-fixture",timestamp:headers.get("x-comms-hub-timestamp"),
+    },env.COMMS_HUB_RBAC_DELEGATION_SECRET));
+    forwarded.push(path);
+    return Response.json({ok:true,state:"disabled"},{headers:{"cache-control":"no-store"}});
+  };
+  try {
+    const paths=["/intelligence/outreach-reply-attribution","/intelligence/human-touch-evidence"];
+    for (const path of paths) {
+      const response=await gateway.fetch(new Request(`${origin}/console/api${path}`,{
+        headers:{referer:`${origin}/console/`,cookie:"__Host-aims_console_session=fixture-session"},
+      }),env);
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get("cache-control"),"no-store");
+    }
+    assert.deepEqual(forwarded,paths.map(path=>`/comms-hub${path}`));
+  } finally {
+    globalThis.fetch=originalFetch;
+  }
+});
+
 test("console bootstrap retries one transient upstream gateway failure", async () => {
   const originalFetch = globalThis.fetch;
   const requestIds = [];
