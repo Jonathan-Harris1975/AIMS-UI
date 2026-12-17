@@ -282,6 +282,21 @@ test("Competence status reads exact cell without a write or promotion",async()=>
   assert.equal(call.options.body,undefined);
 });
 
+test("Competence status rejects incomplete identifiers before the transport is called",async()=>{
+  let called=0;
+  const client=new AimsCommsClient({baseUrl:"/console/api",fetchImpl:async()=>{
+    called++;
+    return new Response(JSON.stringify({ok:true,enabled:false}),{status:200});
+  }});
+  const cell={channel:"email",intent:"general_enquiry",risk:"low",policyVersion:"smart-response/v3"};
+  for (const bad of [undefined,null,{},...Object.keys(cell).flatMap(key=>[
+    {...cell,[key]:undefined},{...cell,[key]:"   "},{...cell,[key]:12},
+  ])]) {
+    await assert.rejects(client.intelligenceCompetenceControl(bad),/Enter all four exact cell identifiers/);
+  }
+  assert.equal(called,0);
+});
+
 test("breaker reads exact channel and release submits only reviewed incident token", async () => {
   const calls = [];
   const client = new AimsCommsClient({baseUrl:"/console/api",fetchImpl:async (url, options) => {

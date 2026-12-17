@@ -148,8 +148,13 @@ export class AimsCommsClient {
       method:"POST", body:{disposition},
     });
   }
-  intelligenceCompetenceControl({channel,intent,risk,policyVersion} = {}) {
-    return this.request(`/intelligence/competence-control/${encodeURIComponent(channel)}`,{query:{intent,risk,policyVersion}});
+  async intelligenceCompetenceControl(cell) {
+    const {channel,intent,risk,policyVersion}=cell ?? {};
+    if ([channel,intent,risk,policyVersion].some(value=>typeof value!=="string" || !value.trim())) {
+      throw new TypeError("Enter all four exact cell identifiers.");
+    }
+    const query={intent:intent.trim(),risk:risk.trim(),policyVersion:policyVersion.trim()};
+    return this.request(`/intelligence/competence-control/${encodeURIComponent(channel.trim())}`,{query});
   }
   intelligenceBreaker(channel) {
     return this.request(`/intelligence/circuit-breakers/${encodeURIComponent(channel)}`);
