@@ -921,29 +921,66 @@ function intelligenceCompetencePanel() {
     evidence.loading?"disabled":"",escapeHtml(message));
 }
 
+const intelligenceObservationLabels={
+  "faq-candidates":"FAQ candidates","chat-handoff-observations":"CogniPal handoffs","outreach-delivery-evidence":"Outreach delivery",
+  "outreach-reply-attribution":"Outreach reply attribution","human-touch-evidence":"Recorded operator corrections",
+};
+const evidenceCount=value=>Number.isSafeInteger(value) && value>=0;
+
+function recordedCorrectionSummary(report,unavailable) {
+  if (report?.ok!==true || report.scope!=="recorded_corrections_after_autonomous_send"
+    || report.followUpDays!==14 || report.humanTouchRate!==null || report.humanTouchCoverage!=="not_established"
+    || report.controlledTrafficExcluded!==false) return unavailable;
+  if (report.state==="truncated") return "Cohort exceeds the read limit. Overall human-touch rate unavailable.";
+  const [from,to,until]=["from","to","observedUntil"].map(key=>Date.parse(report.period?.[key]));
+  if (to-from!==28*86400000 || until-to!==14*86400000) return unavailable;
+  const [candidates,decisions,total,corrected]=[report.candidateDecisions,report.eligibleDecisions,report.eligibleConversations,report.conversationsWithRecordedCorrection];
+  if (![candidates,decisions,total,corrected].every(evidenceCount) || candidates<decisions || decisions<total || total<corrected) return unavailable;
+  const note="Overall human-touch rate unavailable; controlled traffic is not excluded.";
+  if (report.state==="no_eligible_cohort" && total===0 && report.recordedCorrectionShare===null) return `No eligible cohort. ${note}`;
+  if (report.state!=="observed_correction_lower_bound" || !total || report.recordedCorrectionShare!==corrected/total) return unavailable;
+  return `${corrected} of ${total} eligible conversations had a recorded correction within 14 days. ${note}`;
+}
+
+function replyAttributionSummary(report,window,unavailable) {
+  if (report.ok!==true || report.state!=="observation" || report.outcomeLabels!==false) return unavailable;
+  const labels={bookFeatureControlledPitch:"Book Feature pitch",guestArticleControlledPitch:"Guest Article pitch",guestArticleFollowUp:"Guest Article follow-up"};
+  const lines=Object.entries(labels).map(([key,label])=>{
+    const {state,events,matched}=report.scopes?.[key] || {};
+    let detail=unavailable;
+    if (state==="no_retained_evidence" && events===0 && matched===null) detail="No retained evidence.";
+    if (evidenceCount(events) && events>0 && evidenceCount(matched) && matched<=events
+      && (state==="observed" && matched>0 || state==="no_exact_attribution" && matched===0)) detail=`${matched} of ${events} records matched exactly.`;
+    return `${label}: ${detail}`;
+  });
+  return `Reply attribution${window}. ${lines.join(" ")} These are not outcome labels.`;
+}
+
 function observationSummary(kind, report) {
   const unavailable="Evidence unavailable.";
   if (report?.state==="disabled") return "Observation disabled.";
   if (report?.state==="unavailable") return unavailable;
+  if (kind==="human-touch-evidence") return recordedCorrectionSummary(report,unavailable);
   const {from,to}=report?.period || {};
   const validDate=value=>typeof value==="string" && /^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/.test(value) && Number.isFinite(Date.parse(value));
   if (!validDate(from) || !validDate(to) || Date.parse(to)-Date.parse(from)!==28*86400000) return unavailable;
   const window=` (${from.slice(0,10)} to ${to.slice(0,10)} UTC, end exclusive)`;
+  if (kind==="outreach-reply-attribution") return replyAttributionSummary(report,window,unavailable);
   const bands={"5_to_9":"5–9","10_or_more":"10+"};
   if (kind==="outreach-delivery-evidence") {
     if (report.state!=="observation") return unavailable;
     const keys=["providerDelivered","mailboxCorrelatedDelivered","providerBounced","providerFailed",
       "providerAcceptedOnly","reconciliationRequired","conflictingEvidence"];
     const labels=["provider delivered","mailbox-correlated delivery","bounced","failed","accepted only","needs reconciliation","conflicting evidence"];
-    const isCount=n=>Number.isSafeInteger(n) && n>=0;
+
     const settlement=({state,outboxRows,controlled,realTraffic}={})=>{
-      if (realTraffic!=="not_evidenced_by_current_routes" || !isCount(outboxRows)) return unavailable;
+      if (realTraffic!=="not_evidenced_by_current_routes" || !evidenceCount(outboxRows)) return unavailable;
       if (state==="no_outbox_evidence" && outboxRows===0 && controlled===null) return "No retained outbox evidence.";
       if (state==="no_confirmed_controlled_handoff" && outboxRows>0 && controlled===null) return "No confirmed controlled handoff.";
       const handoffs=controlled?.authorisedHandoffs;
       const counts=keys.map(key=>controlled?.[key]);
-      if (state!=="controlled_evidence" || !isCount(handoffs) || handoffs<1 || handoffs>outboxRows
-          || !counts.every(isCount) || counts.reduce((a,b)=>a+b,0)!==handoffs) return unavailable;
+      if (state!=="controlled_evidence" || !evidenceCount(handoffs) || handoffs<1 || handoffs>outboxRows
+          || !counts.every(evidenceCount) || counts.reduce((a,b)=>a+b,0)!==handoffs) return unavailable;
       return `${handoffs} authorised controlled handoffs: ${counts.map((n,i)=>`${labels[i]} ${n}`).join(", ")}.`;
     };
     return `Controlled evidence${window}. Book Feature: ${settlement(report.campaigns?.book_feature || undefined)} `
@@ -976,9 +1013,8 @@ function observationSummary(kind, report) {
 function intelligenceObservationsPanel() {
   if (!["admin","reviewer"].includes(state.bootstrap?.identity?.role)) return "";
   const observation=state.observationEvidence;
-  const reports=[["faq-candidates","FAQ candidates"],["chat-handoff-observations","CogniPal handoffs"],["outreach-delivery-evidence","Outreach delivery"]];
-  const options=reports.map(([key,label])=>`<option value="${key}" ${observation?.kind===key?"selected":""}>${label}</option>`).join("");
-  const label=reports.find(([key])=>key===observation?.kind)?.[1];
+  const options=Object.entries(intelligenceObservationLabels).map(([key,label])=>`<option value="${key}" ${observation?.kind===key?"selected":""}>${label}</option>`).join("");
+  const label=Object.hasOwn(intelligenceObservationLabels,observation?.kind)?intelligenceObservationLabels[observation.kind]:null;
   const message=observation?.loading?"Reading AIMS…":label && observation.message?`${label}: ${observation.message}`:"Choose one report to read.";
   return staticMarkup("intelligence-observations",options,observation?.loading?"disabled":"",escapeHtml(message));
 }
@@ -2090,7 +2126,7 @@ async function readIntelligenceObservation(event) {
   event.preventDefault();
   if (!["admin","reviewer"].includes(state.bootstrap?.identity?.role) || state.observationEvidence?.loading) return;
   const kind=new FormData(event.currentTarget).get("kind");
-  if (!["faq-candidates","chat-handoff-observations","outreach-delivery-evidence"].includes(kind)) return;
+  if (!Object.hasOwn(intelligenceObservationLabels,kind)) return;
   const observation={kind,loading:true};
   state.observationEvidence=observation;
   render();
