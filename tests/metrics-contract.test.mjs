@@ -260,6 +260,59 @@ test("Competence lookup rejects blank input without clearing valid fields or con
   assert.match(h.screen.html,/Competence gate disabled/);
 });
 
+test("Controlled evidence preserves disabled, privacy floor, partial and settlement distinctions",async()=>{
+  const h=await analyticsHarness({metrics:async()=>envelope()});
+  const format=(kind,payload)=>h.context.observationSummary(kind,payload);
+  const faq="faq-candidates", chat="chat-handoff-observations", delivery="outreach-delivery-evidence";
+  const period={from:"2026-11-16T00:00:00.000Z",to:"2026-12-14T00:00:00.000Z"};
+  assert.match(format(faq,{state:"disabled"}),/disabled/);
+  assert.match(format(faq,{state:"no_candidate_above_privacy_floor",period,candidates:[]}),/privacy threshold/);
+  assert.match(format(faq,{state:"observed",period,candidates:[{topic:"general_enquiries",supportBand:"5_to_9"}]}),/General enquiries: 5–9/);
+  assert.equal(format(faq,{state:"observed",period,candidates:[{topic:"private-data",supportBand:"5_to_9"}]}),"Evidence unavailable.");
+  const cohort={kind:"proactive",requestBand:"10_or_more",staffTakeoverBand:null};
+  assert.match(format(chat,{state:"observed",period,cohorts:[cohort]}),/staff takeovers below privacy threshold/);
+  assert.match(format(chat,{state:"observed",period,cohorts:[cohort]}),/does not prove a reply or resolution/);
+  assert.match(format(chat,{state:"no_cohort_above_privacy_floor",period,cohorts:[]}),/No cohort met the privacy threshold/);
+  assert.equal(format(chat,{state:"observed",period,cohorts:[cohort,cohort]}),"Evidence unavailable.");
+  const realTraffic="not_evidenced_by_current_routes";
+  const controlled={authorisedHandoffs:3,providerDelivered:0,mailboxCorrelatedDelivered:1,providerBounced:0,providerFailed:0,
+    providerAcceptedOnly:1,reconciliationRequired:1,conflictingEvidence:0};
+  const campaigns={
+    book_feature:{state:"controlled_evidence",outboxRows:4,realTraffic,controlled},
+    guest_article:{state:"no_outbox_evidence",outboxRows:0,realTraffic,controlled:null},
+  };
+  const observed={state:"observation",period,campaigns};
+  assert.match(format(delivery,observed),/provider delivered 0, mailbox-correlated delivery 1/);
+  assert.match(format(delivery,observed),/accepted only 1, needs reconciliation 1/);
+  assert.match(format(delivery,observed),/Guest Article: No retained outbox evidence.*Production traffic not verified/);
+  campaigns.guest_article={state:"no_confirmed_controlled_handoff",outboxRows:3,realTraffic,controlled:null};
+  assert.match(format(delivery,observed),/Guest Article: No confirmed controlled handoff/);
+  delete controlled.conflictingEvidence;
+  assert.match(format(delivery,observed),/Book Feature: Evidence unavailable/);
+});
+
+test("Controlled evidence is role-scoped and issues only one explicit request at a time",async()=>{
+  const calls=[];
+  let reject;
+  const h=await analyticsHarness({metrics:async()=>envelope(),intelligenceObservation:async kind=>{
+    calls.push(kind);return new Promise((_,fail)=>{reject=fail;});
+  }});
+  const submit=kind=>h.context.readIntelligenceObservation({currentTarget:{kind},preventDefault(){}});
+  h.state.bootstrap={identity:{role:"operator"}};
+  await h.context.loadMetrics();
+  assert.doesNotMatch(h.screen.html,/Controlled observations/);
+  await submit("faq-candidates");assert.equal(calls.length,0);
+  h.state.bootstrap.identity.role="reviewer";h.context.render();
+  assert.match(h.screen.html,/Controlled observations/);
+  assert.equal(calls.length,0);
+  const inFlight=submit("chat-handoff-observations");
+  await submit("faq-candidates");
+  assert.deepEqual(calls,["chat-handoff-observations"]);
+  reject(Object.assign(new Error("private"),{status:403}));await inFlight;
+  assert.match(h.screen.html,/AIMS denied access/);
+  assert.doesNotMatch(h.screen.html,/private/);
+});
+
 test("breaker status is backend-authoritative and only administrators can release an exact critical incident", async () => {
   const h = await analyticsHarness({metrics:async () => envelope()});
   await h.context.loadMetrics();
