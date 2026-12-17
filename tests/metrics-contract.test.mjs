@@ -313,6 +313,44 @@ test("Controlled evidence is role-scoped and issues only one explicit request at
   assert.doesNotMatch(h.screen.html,/private/);
 });
 
+test("Outreach attribution and recorded corrections show only scoped server evidence",async()=>{
+  const calls=[], attribution="outreach-reply-attribution", corrections="human-touch-evidence";
+  const period={from:"2026-11-16T00:00:00.000Z",to:"2026-12-14T00:00:00.000Z"};
+  const report={ok:true,state:"observation",period,outcomeLabels:false,scopes:{
+    bookFeatureControlledPitch:{state:"observed",events:3,matched:1},
+    guestArticleControlledPitch:{state:"no_retained_evidence",events:0,matched:null},
+    guestArticleFollowUp:{state:"no_exact_attribution",events:4,matched:0},
+  }};
+  const lowerBound={ok:true,state:"observed_correction_lower_bound",scope:"recorded_corrections_after_autonomous_send",
+    followUpDays:14,period:{...period,observedUntil:"2026-12-28T00:00:00.000Z"},
+    candidateDecisions:10,eligibleDecisions:8,eligibleConversations:5,conversationsWithRecordedCorrection:0,
+    recordedCorrectionShare:0,humanTouchRate:null,humanTouchCoverage:"not_established",controlledTrafficExcluded:false};
+  const h=await analyticsHarness({metrics:async()=>envelope(),intelligenceObservation:async kind=>{
+    calls.push(kind);return kind===attribution?report:lowerBound;
+  }});
+  h.state.bootstrap={identity:{role:"reviewer"}};
+  await h.context.loadMetrics();
+  assert.deepEqual(calls,[]);
+  for (const kind of [attribution,corrections]) {
+    assert.match(h.screen.html,new RegExp(`value="${kind}"`));
+    await h.context.readIntelligenceObservation({currentTarget:{kind},preventDefault(){}});
+    if (kind===attribution) {
+      assert.match(h.screen.html,/Book Feature pitch: 1 of 3 records matched exactly/);
+      assert.match(h.screen.html,/Guest Article pitch: No retained evidence/);
+      assert.match(h.screen.html,/Guest Article follow-up: 0 of 4 records matched exactly/);
+      assert.match(h.screen.html,/not outcome labels/);
+    } else {
+      assert.match(h.screen.html,/0 of 5 eligible conversations had a recorded correction/);
+      assert.match(h.screen.html,/Overall human-touch rate unavailable/);
+    }
+  }
+  assert.deepEqual(calls,[attribution,corrections]);
+  assert.equal(h.context.observationSummary(corrections,{...lowerBound,recordedCorrectionShare:0.5}),"Evidence unavailable.");
+  assert.equal(h.context.observationSummary(attribution,{...report,outcomeLabels:true}),"Evidence unavailable.");
+  report.scopes.bookFeatureControlledPitch.matched=4;
+  assert.match(h.context.observationSummary(attribution,report),/Book Feature pitch: Evidence unavailable/);
+});
+
 test("breaker status is backend-authoritative and only administrators can release an exact critical incident", async () => {
   const h = await analyticsHarness({metrics:async () => envelope()});
   await h.context.loadMetrics();

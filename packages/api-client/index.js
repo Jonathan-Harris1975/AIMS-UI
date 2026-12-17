@@ -149,7 +149,8 @@ export class AimsCommsClient {
     });
   }
   intelligenceObservation(kind) {
-    if (!["faq-candidates","chat-handoff-observations","outreach-delivery-evidence"].includes(kind)) {
+    if (!["faq-candidates","chat-handoff-observations","outreach-delivery-evidence",
+      "outreach-reply-attribution","human-touch-evidence"].includes(kind)) {
       throw new TypeError("Unknown intelligence observation.");
     }
     return this.request(`/intelligence/${kind}`);
