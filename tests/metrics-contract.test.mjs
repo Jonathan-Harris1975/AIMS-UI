@@ -352,6 +352,23 @@ test("Outreach attribution and recorded corrections show only scoped server evid
     assert.match(h.screen.html,/Evidence unavailable/);
     assert.doesNotMatch(h.screen.html,/0 of 5 eligible conversations/);
   }
+  const touch={conversationsWithVerifiedOwnerAction:2,conversationsWithObservedTouch:3,
+    observedHumanTouchLowerBound:0.6,verifiedOwnerActionCoverage:"forward_only_incomplete"};
+  Object.assign(lowerBound,touch,{recordedCorrectionShare:0.4,conversationsWithRecordedCorrection:2});
+  await h.context.readIntelligenceObservation({currentTarget:{kind:corrections},preventDefault(){}});
+  assert.match(h.screen.html,/2 of 5 eligible conversations had a recorded correction/);
+  assert.match(h.screen.html,/Verified owner action: 2; observed union: 3 of 5 \(forward-only, incomplete\)/);
+  assert.match(h.screen.html,/Overall human-touch rate unavailable/);
+  const summary=data=>h.context.observationSummary(corrections,data);
+  const empty={...lowerBound,state:"no_eligible_cohort",eligibleDecisions:0,eligibleConversations:0,conversationsWithRecordedCorrection:0,
+    recordedCorrectionShare:null,conversationsWithVerifiedOwnerAction:0,conversationsWithObservedTouch:0,observedHumanTouchLowerBound:null};
+  assert.match(summary(empty),/No eligible cohort/);
+  assert.doesNotMatch(summary(empty),/observed union/);
+  for (const invalid of [
+    {...lowerBound,verifiedOwnerActionCoverage:undefined},{...lowerBound,conversationsWithObservedTouch:1,observedHumanTouchLowerBound:0.2},
+    {...lowerBound,conversationsWithObservedTouch:5,observedHumanTouchLowerBound:1},{...lowerBound,observedHumanTouchLowerBound:undefined},
+    {...lowerBound,observedHumanTouchLowerBound:null},{...empty,observedHumanTouchLowerBound:0},
+  ]) assert.equal(summary(invalid),"Evidence unavailable.");
   assert.equal(h.context.observationSummary(attribution,{...report,outcomeLabels:true}),"Evidence unavailable.");
   report.scopes.bookFeatureControlledPitch.matched=4;
   assert.match(h.context.observationSummary(attribution,report),/Book Feature pitch: Evidence unavailable/);
