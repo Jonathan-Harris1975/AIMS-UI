@@ -276,7 +276,7 @@ test("Controlled observation reads use the exact allowed report with no body or 
     calls.push([url,options]);return new Response(JSON.stringify({ok:true,state:"disabled"}),{status:200});
   }});
   for (const kind of ["faq-candidates","chat-handoff-observations","outreach-delivery-evidence",
-    "outreach-reply-attribution","human-touch-evidence"]) {
+    "outreach-reply-attribution","human-touch-evidence","playbook-candidates"]) {
     await client.intelligenceObservation(kind);
     const [url,options]=calls.at(-1);
     assert.equal(url,`/console/api/intelligence/${kind}`);
@@ -284,7 +284,7 @@ test("Controlled observation reads use the exact allowed report with no body or 
     assert.equal(options.body,undefined);
   }
   assert.throws(()=>client.intelligenceObservation("../unknown"),/Unknown intelligence observation/);
-  assert.equal(calls.length,5);
+  assert.equal(calls.length,6);
 });
 
 test("Competence status reads exact cell without a write or promotion",async()=>{

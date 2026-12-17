@@ -357,6 +357,33 @@ test("Outreach attribution and recorded corrections show only scoped server evid
   assert.match(h.context.observationSummary(attribution,report),/Book Feature pitch: Evidence unavailable/);
 });
 
+test("Shadow playbooks render only approved evidence and never offer activation",async()=>{
+  const calls=[], kind="playbook-candidates";
+  const period={from:"2026-11-16T00:00:00.000Z",to:"2026-12-14T00:00:00.000Z"};
+  const playbook={id:"general-enquiry/v1",intent:"general_enquiry",topic:"general_enquiries",state:"shadow_candidate",
+    evidenceBand:"5_to_9",evidenceSource:"adjudicated_training_cohort",wording:"<script>untrusted</script>"};
+  const report={ok:true,state:"observed",liveAction:false,promotionEligible:false,period,playbooks:[playbook]};
+  const h=await analyticsHarness({metrics:async()=>envelope(),intelligenceObservation:async value=>{
+    calls.push(value);return report;
+  }});
+  h.state.bootstrap={identity:{role:"reviewer"}};
+  await h.context.loadMetrics();
+  const value=h.screen.html.match(/<option value="([^"]+)"[^>]*>Shadow playbooks<\/option>/)?.[1];
+  assert.equal(value,kind);
+  await h.context.readIntelligenceObservation({currentTarget:{kind:value},preventDefault(){}});
+  assert.deepEqual(calls,[kind]);
+  assert.match(h.screen.html,/General enquiries: 5–9/);
+  assert.match(h.screen.html,/Adjudicated training evidence only; no live action or promotion/);
+  assert.doesNotMatch(h.screen.html,/untrusted/);
+  const summary=data=>h.context.observationSummary(kind,data);
+  assert.match(summary({...report,state:"disabled",playbooks:[]}),/disabled/);
+  assert.match(summary({...report,state:"no_candidate_above_privacy_floor",playbooks:[]}),/privacy threshold/);
+  for (const invalid of [
+    {...report,liveAction:true},{...report,promotionEligible:true},{...report,playbooks:[playbook,playbook]},
+    {...report,playbooks:[{...playbook,topic:"support_request"}]},{...report,playbooks:[{...playbook,evidenceBand:"4"}]},
+  ]) assert.equal(summary(invalid),"Evidence unavailable.");
+});
+
 test("breaker status is backend-authoritative and only administrators can release an exact critical incident", async () => {
   const h = await analyticsHarness({metrics:async () => envelope()});
   await h.context.loadMetrics();
