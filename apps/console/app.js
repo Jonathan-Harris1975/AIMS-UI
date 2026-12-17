@@ -925,6 +925,9 @@ const intelligenceObservationLabels={
   "faq-candidates":"FAQ candidates","chat-handoff-observations":"CogniPal handoffs","outreach-delivery-evidence":"Outreach delivery",
   "outreach-reply-attribution":"Outreach reply attribution","human-touch-evidence":"Recorded operator corrections",
 };
+const replyAttributionLabels={
+  bookFeatureControlledPitch:"Book Feature pitch",guestArticleControlledPitch:"Guest Article pitch",guestArticleFollowUp:"Guest Article follow-up",
+};
 const evidenceCount=value=>Number.isSafeInteger(value) && value>=0;
 
 function recordedCorrectionSummary(report,unavailable) {
@@ -938,14 +941,13 @@ function recordedCorrectionSummary(report,unavailable) {
   if (![candidates,decisions,total,corrected].every(evidenceCount) || candidates<decisions || decisions<total || total<corrected) return unavailable;
   const note="Overall human-touch rate unavailable; controlled traffic is not excluded.";
   if (report.state==="no_eligible_cohort" && total===0 && report.recordedCorrectionShare===null) return `No eligible cohort. ${note}`;
-  if (report.state!=="observed_correction_lower_bound" || !total || report.recordedCorrectionShare!==corrected/total) return unavailable;
+  if (report.state!=="observed_correction_lower_bound" || !total || Math.abs(report.recordedCorrectionShare-(corrected/total))>1e-9) return unavailable;
   return `${corrected} of ${total} eligible conversations had a recorded correction within 14 days. ${note}`;
 }
 
 function replyAttributionSummary(report,window,unavailable) {
   if (report.ok!==true || report.state!=="observation" || report.outcomeLabels!==false) return unavailable;
-  const labels={bookFeatureControlledPitch:"Book Feature pitch",guestArticleControlledPitch:"Guest Article pitch",guestArticleFollowUp:"Guest Article follow-up"};
-  const lines=Object.entries(labels).map(([key,label])=>{
+  const lines=Object.entries(replyAttributionLabels).map(([key,label])=>{
     const {state,events,matched}=report.scopes?.[key] || {};
     let detail=unavailable;
     if (state==="no_retained_evidence" && events===0 && matched===null) detail="No retained evidence.";
