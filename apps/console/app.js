@@ -2010,7 +2010,11 @@ async function checkIntelligenceCompetence(event) {
   if (!["admin","reviewer"].includes(state.bootstrap?.identity?.role) || state.competenceEvidence?.loading) return;
   const data=new FormData(event.currentTarget);
   const cell=Object.fromEntries(["channel","intent","risk","policyVersion"].map(key=>[key,String(data.get(key) || "").trim()]));
-  if (["channel","intent","risk","policyVersion"].some(key=>!cell[key])) return;
+  if (Object.values(cell).some(value=>!value)) {
+    state.competenceEvidence={cell,error:"Enter all four exact cell identifiers."};
+    render();
+    return;
+  }
   const e={cell,loading:true};state.competenceEvidence=e;render();
   try {e.result=await client.intelligenceCompetenceControl(cell);}
   catch(error){e.error=error?.status===404?"Unavailable from this AIMS backend version.":error.message || "Competence evidence unavailable.";}
