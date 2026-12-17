@@ -81,7 +81,9 @@ async function analyticsHarness(client) {
     render() { screen.html = context.analyticsView(); },
   };
   vm.createContext(context);
-  vm.runInContext(helper + view + load, context);
+  const submit = app.slice(app.indexOf("async function checkIntelligenceCompetence("), app.indexOf("async function checkIntelligenceBreaker("));
+  context.FormData=class { constructor(form) { return new Map(Object.entries(form)); } };
+  vm.runInContext(helper + view + load + submit, context);
   return { context, state, screen };
 }
 
@@ -237,6 +239,25 @@ test("Competence cell view displays exact AIMS hold and distinguishes missing fr
   assert.match(h.screen.html,/Competence evidence unavailable/);assert.doesNotMatch(h.screen.html,/Recent labelled: 0/);
   h.state.competenceEvidence.result={enabled:false};h.context.render();assert.match(h.screen.html,/Competence gate disabled/);
   h.state.bootstrap.identity.role="operator";h.context.render();assert.doesNotMatch(h.screen.html,/data-competence-control/);
+});
+
+test("Competence lookup rejects blank input without clearing valid fields or consulting AIMS",async()=>{
+  const calls=[];
+  const h=await analyticsHarness({metrics:async()=>envelope(),intelligenceCompetenceControl:async cell=>{
+    calls.push(cell);return {enabled:false};
+  }});
+  h.state.bootstrap={identity:{role:"reviewer"}};
+  await h.context.loadMetrics();
+  const cell={channel:"email",intent:"general_enquiry",risk:"low",policyVersion:"smart-response/v3"};
+  const submit=currentTarget=>h.context.checkIntelligenceCompetence({currentTarget,preventDefault(){}});
+  await submit({...cell,policyVersion:"   "});
+  assert.equal(calls.length,0);
+  assert.match(h.screen.html,/Enter all four exact cell identifiers/);
+  assert.match(h.screen.html,/value="general_enquiry"/);
+  await submit({...cell,policyVersion:" smart-response/v3 "});
+  assert.equal(calls.length,1);
+  assert.deepEqual({...calls[0]},cell);
+  assert.match(h.screen.html,/Competence gate disabled/);
 });
 
 test("breaker status is backend-authoritative and only administrators can release an exact critical incident", async () => {
