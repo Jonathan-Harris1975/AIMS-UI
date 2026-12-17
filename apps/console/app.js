@@ -941,7 +941,7 @@ function recordedCorrectionSummary(report,unavailable) {
   if (![candidates,decisions,total,corrected].every(evidenceCount) || candidates<decisions || decisions<total || total<corrected) return unavailable;
   const note="Overall human-touch rate unavailable; controlled traffic is not excluded.";
   if (report.state==="no_eligible_cohort" && total===0 && report.recordedCorrectionShare===null) return `No eligible cohort. ${note}`;
-  if (report.state!=="observed_correction_lower_bound" || !total || Math.abs(report.recordedCorrectionShare-(corrected/total))>1e-9) return unavailable;
+  if (report.state!=="observed_correction_lower_bound" || !total || report.recordedCorrectionShare!==corrected/total) return unavailable;
   return `${corrected} of ${total} eligible conversations had a recorded correction within 14 days. ${note}`;
 }
 
