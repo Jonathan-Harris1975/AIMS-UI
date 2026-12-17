@@ -345,7 +345,13 @@ test("Outreach attribution and recorded corrections show only scoped server evid
     }
   }
   assert.deepEqual(calls,[attribution,corrections]);
-  assert.equal(h.context.observationSummary(corrections,{...lowerBound,recordedCorrectionShare:0.5}),"Evidence unavailable.");
+  for (const invalid of [undefined,null,NaN,"0",Infinity,1e-10,0.5]) {
+    if (invalid===undefined) delete lowerBound.recordedCorrectionShare;
+    else lowerBound.recordedCorrectionShare=invalid;
+    await h.context.readIntelligenceObservation({currentTarget:{kind:corrections},preventDefault(){}});
+    assert.match(h.screen.html,/Evidence unavailable/);
+    assert.doesNotMatch(h.screen.html,/0 of 5 eligible conversations/);
+  }
   assert.equal(h.context.observationSummary(attribution,{...report,outcomeLabels:true}),"Evidence unavailable.");
   report.scopes.bookFeatureControlledPitch.matched=4;
   assert.match(h.context.observationSummary(attribution,report),/Book Feature pitch: Evidence unavailable/);
