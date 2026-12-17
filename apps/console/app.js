@@ -924,6 +924,7 @@ function intelligenceCompetencePanel() {
 const intelligenceObservationLabels={
   "faq-candidates":"FAQ candidates","chat-handoff-observations":"CogniPal handoffs","outreach-delivery-evidence":"Outreach delivery",
   "outreach-reply-attribution":"Outreach reply attribution","human-touch-evidence":"Recorded operator corrections",
+  "playbook-candidates":"Shadow playbooks",
 };
 const replyAttributionLabels={
   bookFeatureControlledPitch:"Book Feature pitch",guestArticleControlledPitch:"Guest Article pitch",guestArticleFollowUp:"Guest Article follow-up",
@@ -960,6 +961,7 @@ function replyAttributionSummary(report,window,unavailable) {
 
 function observationSummary(kind, report) {
   const unavailable="Evidence unavailable.";
+  if (kind==="playbook-candidates" && (report?.ok!==true || report.liveAction!==false || report.promotionEligible!==false)) return unavailable;
   if (report?.state==="disabled") return "Observation disabled.";
   if (report?.state==="unavailable") return unavailable;
   if (kind==="human-touch-evidence") return recordedCorrectionSummary(report,unavailable);
@@ -969,6 +971,21 @@ function observationSummary(kind, report) {
   const window=` (${from.slice(0,10)} to ${to.slice(0,10)} UTC, end exclusive)`;
   if (kind==="outreach-reply-attribution") return replyAttributionSummary(report,window,unavailable);
   const bands={"5_to_9":"5–9","10_or_more":"10+"};
+  if (kind==="playbook-candidates") {
+    const rows=report.playbooks, seen=new Set(), lines=[];
+    if (!Array.isArray(rows) || rows.length>2) return unavailable;
+    if (report.state==="no_candidate_above_privacy_floor" && !rows.length) return `No playbook candidate met the privacy threshold${window}.`;
+    if (report.state!=="observed" || !rows.length) return unavailable;
+    for (const row of rows) {
+      const label=row?.id==="general-enquiry/v1" && row.intent==="general_enquiry" && row.topic==="general_enquiries"?"General enquiries"
+        :row?.id==="routine-support/v1" && row.intent==="support_request" && row.topic==="common_support_questions"?"Routine support":null;
+      const {id,state,evidenceBand,evidenceSource}=row || {};
+      if (!label || seen.has(id) || state!=="shadow_candidate" || evidenceSource!=="adjudicated_training_cohort"
+        || !Object.hasOwn(bands,evidenceBand)) return unavailable;
+      seen.add(id);lines.push(`${label}: ${bands[evidenceBand]}`);
+    }
+    return `${lines.join(". ")}${window}. Adjudicated training evidence only; no live action or promotion.`;
+  }
   if (kind==="outreach-delivery-evidence") {
     if (report.state!=="observation") return unavailable;
     const keys=["providerDelivered","mailboxCorrelatedDelivered","providerBounced","providerFailed",
