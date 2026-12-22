@@ -248,7 +248,7 @@ test('all distinct navigation destinations use unique icon artwork', async () =>
   const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
   const nav = app.slice(app.indexOf('const navItems = ['), app.indexOf('const inboxRouteViews'))
   const names = [...nav.matchAll(/icons\.(\w+)\]/g)].map(match => match[1])
-  assert.equal(names.length, 13)
+  assert.equal(names.length, 14)
   assert.equal(new Set(names).size, names.length)
   const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
   const artwork = names.map(name => {
@@ -363,3 +363,4 @@ test('intelligence digest client and view keep disabled, unavailable and measure
   assert.match(html, /Expired without signal/)
   assert.match(html, /id="intelligence-digest"/)
 })
+

@@ -107,6 +107,9 @@ export class AimsCommsClient {
 
   bootstrap() { return this.request("/ui/bootstrap"); }
   queue(filters = {}) { return this.request("/queue", { query: filters }); }
+  queuePage(filters = {}) { return this.request("/ui/queue-page", { query: filters }); }
+  operatorApprovals() { return this.request("/ui/approvals"); }
+  operatorWorkflows() { return this.request("/ui/workflows"); }
   workspace(conversationId) { return this.request(`/workspace/${encodeURIComponent(conversationId)}`); }
   contact(contactId) { return this.request(`/contacts/${encodeURIComponent(contactId)}`); }
   updateContact(contactId, changes) {
@@ -287,3 +290,4 @@ export class AimsCommsClient {
     });
   }
 }
+
