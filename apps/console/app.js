@@ -72,6 +72,11 @@ function saveCommsAudioPreferences(patch) {
   try { localStorage.setItem(COMMS_AUDIO_PREFS_KEY, JSON.stringify(next)); } catch {}
   return next;
 }
+const sessionNotificationIds = new Set();
+function storedIds(key) {
+  try { const ids = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(ids) ? ids.filter(id => typeof id === "string") : []; }
+  catch { return []; }
+}
 function dispatchCommsNotification(notification) {
   const meta = notification?.metadata || {};
   const kind = String(notification?.type || meta.category || "").toLowerCase();
@@ -84,11 +89,11 @@ function dispatchCommsNotification(notification) {
   if (!event || (event === "new_message" && meta.requires_action !== true)) return;
   const id = String(notification.id || "");
   if (!id) return;
-  let seen = [];
-  try { seen = JSON.parse(localStorage.getItem("aims-comms-notification-seen-v1") || "[]"); } catch {}
-  let acknowledged = [];
-  try { acknowledged = JSON.parse(localStorage.getItem("aims-comms-notification-ack-v1") || "[]"); } catch {}
-  if (seen.includes(id) || acknowledged.includes(id)) return;
+  const seen = storedIds("aims-comms-notification-seen-v1");
+  const acknowledged = storedIds("aims-comms-notification-ack-v1");
+  if (sessionNotificationIds.has(id) || seen.includes(id) || acknowledged.includes(id)) return;
+  sessionNotificationIds.add(id);
+  if (sessionNotificationIds.size > 500) sessionNotificationIds.delete(sessionNotificationIds.values().next().value);
   try { localStorage.setItem("aims-comms-notification-seen-v1", JSON.stringify([...seen, id].slice(-200))); } catch {}
   const prefs = commsAudioPreferences();
   if (prefs.enabled && prefs[event]) {
@@ -98,7 +103,7 @@ function dispatchCommsNotification(notification) {
 }
 function acknowledgeCommsNotification(id) {
   try {
-    const current = JSON.parse(localStorage.getItem("aims-comms-notification-ack-v1") || "[]");
+    const current = storedIds("aims-comms-notification-ack-v1");
     localStorage.setItem("aims-comms-notification-ack-v1", JSON.stringify([...new Set([...current, id])].slice(-200)));
   } catch {}
 }
@@ -111,6 +116,12 @@ const state = {
   bootstrap: null,
   queue: [],
   queueLoadedAt: null,
+  queuePage: { rows: [], cursor: null, observedAt: null, loading: false, error: null, loaded: false },
+  savedFilter: null,
+  approvals: null,
+  approvalsError: null,
+  workflows: null,
+  workflowsError: null,
   filterDisclosureOpen: false,
   notifications: [],
   workspace: null,
@@ -129,6 +140,8 @@ const state = {
   quarantine: [],
   quarantineStatus: "active",
   quarantineRequest: 0,
+  quarantineLoading: false,
+  quarantineError: null,
   quarantineBusy: new Set(),
   metrics: null,
   metricsLoading: false,
@@ -151,11 +164,13 @@ const state = {
   socialBusy: false,
   manualMail: { accounts: [], accountKey: "admin", folders: [], folder: "INBOX", messages: [], selectedUid: null, loading: false },
   outreach: null,
+  outreachTab: "guest",
   outreachLoading: false,
   outreachError: null,
 };
 
 function updateCommsNotifications(next) {
+  next = [...new Map((Array.isArray(next) ? next : []).filter(item => item?.id).map(item => [item.id, item])).values()];
   if (state.bootstrap) {
     const prior = new Set(state.notifications.map(({ id }) => id));
     next.filter(({ id }) => !prior.has(id)).forEach(dispatchCommsNotification);
@@ -170,12 +185,13 @@ const navItems = [
   ["dashboard", "Overview", icons.dashboard],
   ["inbox", "Unified inbox", icons.inbox],
   ["mail", "Mail", icons.mail],
-  ["approvals", "Approvals", icons.approval],
   ["contacts", "Contacts", icons.contacts],
+  ["approvals", "Approvals", icons.approval],
   ["workflows", "Workflows", icons.workflow],
-  ["outreach", "Outreach", icons.outreach],
   ["quarantine", "Quarantine", icons.quarantine],
+  ["outreach", "Outreach", icons.outreach],
   ["analytics", "Analytics", icons.analytics],
+  ["intelligence", "Intelligence", icons.intelligence],
   ["settings", "Settings", icons.settings],
 ];
 
@@ -184,6 +200,7 @@ const inboxSubItems = [
   ["dms", "DMs", icons.dm],
   ["comments", "Comments", icons.comment],
 ];
+const navGroupHeaders = { inbox: "Communications", approvals: "Operations", outreach: "Campaigns", analytics: "Evidence and configuration" };
 const inboxRouteViews = new Set(inboxSubItems.map(([key]) => key));
 const routableViews = new Set([...navItems.map(([key]) => key), ...inboxRouteViews]);
 
@@ -228,6 +245,7 @@ function isSocialChannel(channel) {
 }
 
 function queueRows({ interactionType = "", socialOnly = false } = {}) {
+  if (inboxRouteViews.has(state.view)) return state.queuePage.rows;
   const term = state.search.trim().toLowerCase();
   return state.queue.filter((row) => {
     if (!state.filters.status && row.operational_status === "archived") return false;
@@ -351,27 +369,25 @@ function shell(content) {
     displayDensity,
     state.sidebarOpen ? 'role="dialog" aria-modal="true"' : "",
     staticMarkup("shell-brand", icons.close),
-    navItems.map(([key, label, icon]) => key === "inbox" ? `
-<div class="nav-group ${isInboxFamilyView() ? "open" : ""}">
-<button class="nav-item ${isInboxFamilyView() ? "active" : ""}" data-view="inbox"
-                aria-expanded="${isInboxFamilyView() ? "true" : "false"}"
-                ${state.view === "inbox" ? 'aria-current="page"' : ""}>
-                ${icon}<span>${escapeHtml(label)}</span><span class="nav-group-chevron">${icons.chevronDown}</span>
-</button>
-<div class="nav-submenu" aria-label="Unified inbox sections">
-                ${inboxSubItems.slice(1).map(([subKey, subLabel, subIcon]) => `
+    navItems.map(([key, label, icon]) => (navGroupHeaders[key] ? staticMarkup("nav-group-heading",
+      navGroupHeaders[key]) : "") + (key === "inbox" ? staticMarkup("sidebar-navigation",
+      isInboxFamilyView() ? "open" : "",
+      isInboxFamilyView() ? "active" : "",
+      isInboxFamilyView() ? "true" : "false",
+      state.view === "inbox" ? 'aria-current="page"' : "",
+      icon,
+      escapeHtml(label),
+      icons.chevronDown,
+      inboxSubItems.slice(1).map(([subKey, subLabel, subIcon]) => `
 <button class="nav-subitem ${activeInboxSubView() === subKey ? "active" : ""}" data-view="${subKey}" ${activeInboxSubView() === subKey ? 'aria-current="page"' : ""}>
                     ${subIcon}<span>${escapeHtml(subLabel)}</span>
 </button>
-                `).join("")}
-</div>
-</div>
-          ` : `
+                `).join("")) : `
 <button class="nav-item ${state.view === key ? "active" : ""}" data-view="${key}" ${state.view === key ? 'aria-current="page"' : ""}>
               ${icon}<span>${escapeHtml(label)}</span>
-              ${key === "approvals" && pendingApprovals().length ? `<b>${pendingApprovals().length}</b>` : ""}
+              ${key === "approvals" && state.approvals?.total ? `<b>${state.approvals.total}</b>` : ""}
 </button>
-          `).join(""),
+          `)).join(""),
     staticMarkup("sidebar-identity",
           escapeHtml(config.hiveHomeUrl),
           icons.home,
@@ -382,24 +398,21 @@ function shell(content) {
           escapeHtml(identity.actor || "Unknown"),
           escapeHtml(titleCase(identity.role || "read_only"))),
     state.sidebarOpen ? "inert" : "",
-    config.embedded ? `
-<nav class="embedded-nav" aria-label="Communications sections">
-<div class="embedded-nav-scroll">
-            ${navItems.map(([key, label, icon]) => `
+    config.embedded ? staticMarkup("embedded-navigation",
+      navItems.map(([key, label, icon]) => `
 <button
                 class="embedded-nav-item ${key === "inbox" ? (isInboxFamilyView() ? "active" : "") : (state.view === key ? "active" : "")}"
                 data-view="${key}" aria-label="${escapeHtml(label)}"
                 ${(key === "inbox" ? state.view === "inbox" : state.view === key) ? 'aria-current="page"' : ""}>
                 ${icon}<span>${escapeHtml(label)}</span>
-                ${key === "approvals" && pendingApprovals().length ? `<b>${pendingApprovals().length}</b>` : ""}
+                ${key === "approvals" && state.approvals?.total ? `<b>${state.approvals.total}</b>` : ""}
 </button>
-            `).join("")}
-</div>
-<button class="embedded-notification-button" data-action="toggle-notifications" aria-label="Notifications" aria-expanded="${state.notificationOpen}" aria-controls="notification-panel">
-            ${icons.bell}<span ${unread ? "" : "hidden"}>${unread || ""}</span>
-</button>
-</nav>
-        ${isInboxFamilyView() ? `
+            `).join(""),
+      state.notificationOpen,
+      icons.bell,
+      unread ? "" : "hidden",
+      unread || "",
+      isInboxFamilyView() ? `
 <nav class="embedded-inbox-subnav" aria-label="Unified inbox sections">
 <div class="embedded-inbox-subnav-scroll">
               ${inboxSubItems.map(([subKey, subLabel, subIcon]) => `
@@ -410,8 +423,7 @@ function shell(content) {
               `).join("")}
 </div>
 </nav>
-        ` : ""}
-        ` : `
+        ` : "") : `
 ${staticMarkup("console-topbar", state.sidebarOpen, icons.menu, escapeHtml(config.productName),
       escapeHtml(titleCase(state.view)), staticMarkup("shell-search", icons.search, escapeHtml(state.search)),
       state.notificationOpen, icons.bell, unread ? "" : "hidden", unread || "")}
@@ -458,14 +470,14 @@ function summaryCards() {
   const rows = state.queue;
   const queueScope = state.error ? "Last loaded snapshot; refresh failed" : "In the loaded queue";
   const open = rows.filter((row) => ["open", "pending", "escalated"].includes(row.operational_status)).length;
-  const approvals = pendingApprovals().length;
+  const approvals = state.approvals?.total ?? "Unavailable";
   const overdue = rows.filter((row) => row.response_overdue).length;
   const automated = rows.filter((row) => row.owner_type === "automation").length;
   const automationRate = rows.length ? Math.round((automated / rows.length) * 100) : 0;
   return `
     <div class="summary-grid">
       ${summaryCard("Open conversations", open, queueScope, "blue")}
-      ${summaryCard("Needs review", approvals, "Loaded approval-gated actions", "purple")}
+      ${summaryCard("Needs review", approvals, "Verified pending approval records", "purple")}
       ${summaryCard("Response overdue", overdue, overdue ? "Loaded conversations need attention" : "No loaded overdue targets", overdue ? "red" : "green")}
       ${summaryCard("Automation assigned", `${automationRate}%`, `${automated} of ${rows.length || 0} loaded conversations`, "cyan")}
     </div>
@@ -494,30 +506,32 @@ function themedSelect({
   const selectId = id ? ` id="${escapeHtml(id)}"` : "";
   const selectName = name ? ` name="${escapeHtml(name)}"` : "";
   const filterAttr = dataFilter ? ` data-filter="${escapeHtml(dataFilter)}"` : "";
-  return `<div class="themed-select ${escapeHtml(className)} ${disabled ? "disabled" : ""}" data-themed-select>
-    <select class="themed-select-proxy"${selectId}${selectName}${filterAttr} aria-label="${escapeHtml(ariaLabel)}" ${disabled ? "disabled" : ""} tabindex="-1">
-      ${options.map((option) => `<option value="${escapeHtml(option.value)}" ${String(option.value) === String(value) ? "selected" : ""}>${escapeHtml(option.label)}</option>`).join("")}
-    </select>
-    <button class="themed-select-trigger" type="button" data-themed-select-trigger aria-haspopup="listbox"
-      aria-expanded="false" ${disabled ? "disabled" : ""}>
-      <span>${escapeHtml(label)}</span><b aria-hidden="true">${icons.chevronDown}</b>
-    </button>
-    <div class="themed-select-menu" role="listbox" aria-label="${escapeHtml(ariaLabel)}">
-      ${options.map((option) => `<button type="button"
+  return staticMarkup("themed-select-layout",
+      escapeHtml(className),
+      disabled ? "disabled" : "",
+      selectId,
+      selectName,
+      filterAttr,
+      escapeHtml(ariaLabel),
+      disabled ? "disabled" : "",
+      options.map((option) => `<option value="${escapeHtml(option.value)}" ${String(option.value) === String(value) ? "selected" : ""}>${escapeHtml(option.label)}</option>`).join(""),
+      disabled ? "disabled" : "",
+      escapeHtml(label),
+      icons.chevronDown,
+      escapeHtml(ariaLabel),
+      options.map((option) => `<button type="button"
         class="themed-select-option ${String(option.value) === String(value) ? "selected" : ""}"
         data-themed-select-value="${escapeHtml(option.value)}" role="option"
-        aria-selected="${String(option.value) === String(value)}">${escapeHtml(option.label)}</button>`).join("")}
-    </div>
-  </div>`;
+        aria-selected="${String(option.value) === String(value)}">${escapeHtml(option.label)}</button>`).join(""));
 }
 
 function filterBar(compact = false, allowedChannels = null) {
   const optionSet = (values, blank) => [{ value: "", label: blank }, ...values.map((value) => ({ value, label: titleCase(value) }))];
-  return `
-    <details class="filter-disclosure" ${state.filterDisclosureOpen ? "open" : ""}>
-      <summary>Filters${Object.values(state.filters).filter(Boolean).length ? ` (${Object.values(state.filters).filter(Boolean).length})` : ""}</summary>
-      <div class="filter-bar ${compact ? "compact" : ""}">
-      ${themedSelect({
+  return staticMarkup("queue-filter-layout",
+      state.filterDisclosureOpen ? "open" : "",
+      Object.values(state.filters).filter(Boolean).length ? ` (${Object.values(state.filters).filter(Boolean).length})` : "",
+      compact ? "compact" : "",
+      themedSelect({
         value: state.filters.status,
         dataFilter: "status",
         ariaLabel: "Filter by status",
@@ -525,8 +539,8 @@ function filterBar(compact = false, allowedChannels = null) {
           ["open", "pending", "snoozed", "resolved", "blocked", "quarantined", "archived", "escalated"],
           "All statuses",
         ),
-      })}
-      ${themedSelect({
+      }),
+      themedSelect({
         value: state.filters.channel,
         dataFilter: "channel",
         ariaLabel: "Filter by channel",
@@ -534,20 +548,13 @@ function filterBar(compact = false, allowedChannels = null) {
           allowedChannels || ["chat", "email", "instagram", "facebook", "youtube", "form"],
           "All channels",
         ),
-      })}
-      ${themedSelect({ value: state.filters.priority, dataFilter: "priority", ariaLabel: "Filter by priority", options: optionSet(["critical", "high", "medium", "normal", "low"], "All priorities") })}
-      <label class="check-filter"><input type="checkbox" data-filter="overdue" ${state.filters.overdue ? "checked" : ""}><span>Overdue only</span></label>
-      <button class="text-button" data-action="clear-filters">Clear filters</button>
-      </div>
-    </details>
-  `;
+      }),
+      themedSelect({ value: state.filters.priority, dataFilter: "priority", ariaLabel: "Filter by priority", options: optionSet(["critical", "high", "medium", "normal", "low"], "All priorities") }),
+      state.filters.overdue ? "checked" : "");
 }
 
 function quickFilterBar() {
-  const rows = state.queue.filter((row) => row.operational_status !== "archived");
-  const counts = { all: rows.length, overdue: rows.filter(row => row.response_overdue).length,
-    open: rows.filter(row => row.operational_status === "open").length,
-    high: rows.filter(row => row.priority_label === "high").length, mine: rows.filter(row => row.owner_type === "person").length };
+
   const active = (key) => {
     if (key === "all") return !Object.values(state.filters).some(Boolean);
     if (key === "overdue") return state.filters.overdue;
@@ -557,7 +564,7 @@ function quickFilterBar() {
     return false;
   };
   return `<div class="quick-filters" aria-label="Quick inbox filters">
-    <span>Loaded queue</span>
+    <span>Quick filters</span>
     ${[
       ["all", "All"],
       ["overdue", "Overdue"],
@@ -565,7 +572,7 @@ function quickFilterBar() {
       ["high", "High priority"],
       ["mine", "Human assigned"],
     ].map(([key, label]) => `<button type="button" class="quick-filter ${active(key) ? "active" : ""}"
-      data-quick-filter="${key}" aria-pressed="${active(key)}">${label} <span class="filter-count">${counts[key]}</span></button>`).join("")}
+      data-quick-filter="${key}" aria-pressed="${active(key)}">${label}</button>`).join("")}
   </div>`;
 }
 
@@ -632,63 +639,94 @@ function dashboardView() {
     .sort((a, b) => Number(b.response_overdue) - Number(a.response_overdue)
       || Number(b.priority_score || 0) - Number(a.priority_score || 0))
     .slice(0, 5);
-  const channelCounts = Object.entries(state.queue.reduce((acc, row) => ({ ...acc, [row.channel]: (acc[row.channel] || 0) + 1 }), {}));
-  const maximum = Math.max(1, ...channelCounts.map(([, count]) => count));
   const socialPoll = state.socialStatus?.monitoring;
   const emailAccount = Object.values(state.emailStatus?.accounts || {})[0] || {};
   const chat = state.chatStatus;
-  return shell(`
-    ${pageHeader(
+  return shell(staticMarkup("overview-layout",
+      pageHeader(
       "Overview",
       "Review exceptions and automated activity.",
       `<button class="button secondary" data-action="refresh">Refresh data</button>
 <button class="button primary" data-view="inbox">Open inbox</button>`,
-    )}
-${staticMarkup("dashboard-health",
+    ),
+      staticMarkup("dashboard-health",
       state.monitoringUnavailable || state.error ? "Incomplete snapshot" : "Configuration snapshot",
       signalLamp(state.monitoringUnavailable || state.error ? "amber" : "neutral"),
       state.monitoringUnavailable ? "Some monitoring is unavailable · " : "",
       !socialPoll ? "Unknown" : socialPoll.pollWorkerEnabled ? "Enabled" : "Off",
       !state.emailStatus ? "Unknown" : emailAccount.workerRunning ? "Polling" : emailAccount.workerStarted ? "Scheduled" : "Off",
-      !chat ? "Unknown" : chat.enabled ? "Enabled" : "Off")}
-    ${summaryCards()}
-<div class="dashboard-grid">
-${staticMarkup("dashboard-attention", urgent.length ? queueTable(urgent, 5, true) : state.error ? emptyState(
+      !chat ? "Unknown" : chat.enabled ? "Enabled" : "Off"),
+      summaryCards(),
+      staticMarkup("dashboard-attention", urgent.length ? queueTable(urgent, 5, true) : state.error ? emptyState(
           "Attention status unavailable",
           "Refresh failed. Current exceptions are unknown.",
         ) : emptyState(
           "No conversations need attention",
           "No exceptions in the loaded queue.",
-        ))}
-${staticMarkup("dashboard-channel", state.error ? "Last loaded queue · refresh failed" : "Loaded queue distribution",
-      channelCounts.map(([channel, count]) => `<div>
-<span>${escapeHtml(channelLabel(channel))}</span>
-<div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div>
-<b>${count}</b>
-</div>`).join("") || `<p class="muted">${state.error ? "Distribution unavailable until the queue refresh recovers." : "No queue records yet."}</p>`)}
-</div>
-  `);
+        ))));
+}
+
+let queuePageSequence = 0;
+let queueSearchTimer;
+const emptyQueuePage = () => ({ rows: [], cursor: null, observedAt: null, loading: false, error: null, loaded: false });
+async function loadQueuePage(append = false) {
+  if (!inboxRouteViews.has(state.view)) return;
+  if (append && (!state.queuePage.cursor || state.queuePage.loading)) return;
+  const request = ++queuePageSequence;
+  const view = state.view;
+  const cursor = append ? state.queuePage.cursor : null;
+  if (!append) state.queuePage = emptyQueuePage();
+  state.queuePage.loading = true;
+  state.queuePage.error = null;
+  render();
+  try {
+    const result = await client.queuePage({ ...state.filters, query: state.search.trim(),
+      interactionType: view === "dms" ? "dm" : view === "comments" ? "comment" : "",
+      cursor, limit: 50 });
+    if (request !== queuePageSequence || state.view !== view) return;
+    if (result.ok !== true || !Array.isArray(result.conversations) ||
+      !(result.nextCursor === null || typeof result.nextCursor === "string") || !result.observedAt ||
+      result.conversations.some(row => typeof row?.id !== "string")) throw new Error("Queue page evidence is invalid.");
+    state.queuePage.rows = [...new Map([...state.queuePage.rows, ...result.conversations].map(row => [row.id, row])).values()];
+    state.queuePage.cursor = result.nextCursor;
+    state.queuePage.observedAt = result.observedAt;
+    state.queuePage.loaded = true;
+  } catch (error) {
+    if (request === queuePageSequence && state.view === view) state.queuePage.error = error.message || "Queue unavailable.";
+  } finally {
+    if (request === queuePageSequence && state.view === view) { state.queuePage.loading = false; render(); }
+  }
+}
+function queueControls() {
+  const page = state.queuePage;
+  return staticMarkup("queue-page-controls",
+      escapeHtml(state.search),
+      state.savedFilter ? '<button type="button" class="button secondary compact" data-action="restore-filter">Restore saved filter</button>' : "",
+      page.loading ? "Loading queue…" : page.error ? "Queue results unavailable or incomplete."
+      : page.loaded ? `${page.rows.length} loaded · ${page.cursor ? "More results available" : "End of results"}
+        · observed ${escapeHtml(formatDateTime(page.observedAt))}` : "Queue not loaded",
+      page.error ? `<p role="alert">${escapeHtml(page.error)} <button type="button" class="button secondary compact" data-action="refresh-queue">Retry from first page</button></p>` : "");
+}
+function pagedQueue(rows) {
+  const page = state.queuePage;
+  return `${page.loaded ? queueTable(rows, rows.length) : ""}
+    ${page.cursor && !page.error ? `<button type="button" class="button secondary queue-next" data-action="next-queue" ${page.loading ? "disabled" : ""}>Load next 50</button>` : ""}
+    <p class="muted">Live priority order; changes between pages can move records. Refresh to recheck the first page.</p>`;
 }
 
 function inboxView() {
-  return shell(`
-    ${pageHeader(
+  return shell(staticMarkup("inbox-layout",
+      pageHeader(
       "Unified inbox",
       "Review communications exceptions.",
-      `<button class="button secondary" data-action="refresh">Refresh queue</button>`,
-    )}
-    <section class="panel inbox-panel">
-      <header class="panel-header stacked">
-        <div>
-          <strong>${queueRows().length} conversations</strong>
-          <span>Loaded queue · ${state.queueLoadedAt ? escapeHtml(formatDateTime(state.queueLoadedAt)) : "Not yet refreshed"}
-            ${state.error ? " · refresh failed" : ""} · up to 50 conversations</span>
-        </div>
-        ${quickFilterBar()}${filterBar()}${document.getElementById("comms-indicator-key").innerHTML}
-      </header>
-      ${queueTable()}
-    </section>
-  `);
+      `<button class="button secondary" data-action="refresh-queue">Refresh queue</button>`,
+    ),
+      state.queuePage.loaded ? queueRows().length + " loaded conversations" : "Conversations",
+      queueControls(),
+      quickFilterBar(),
+      filterBar(),
+      document.getElementById("comms-indicator-key").innerHTML,
+      pagedQueue(queueRows())));
 }
 
 function socialPlatformSummary(rows) {
@@ -709,67 +747,63 @@ function socialGroupView(type) {
   const copy = isDm
     ? "Private Facebook and Instagram conversations grouped in one operator queue."
     : "Facebook, Instagram and YouTube comments grouped separately from private messages.";
-  return shell(`
-    ${pageHeader(title, copy, `<button class="button secondary" data-action="refresh">Refresh ${isDm ? "DMs" : "comments"}</button>`)}
-    <section class="panel inbox-panel social-group-panel">
-      <header class="panel-header stacked">
-        <div>
-          <strong>${rows.length} ${isDm ? "DM conversations" : "comment threads"}</strong>
-          <span>${isDm
+  return shell(staticMarkup("social-queue-layout",
+      pageHeader(title, copy, `<button class="button secondary" data-action="refresh-queue">Refresh ${isDm ? "DMs" : "comments"}</button>`),
+      state.queuePage.loaded ? rows.length + " loaded " : "",
+      isDm ? "DM conversations" : "comment threads",
+      isDm
             ? "YouTube does not expose a private DM lane here."
-            : "Public interaction work stays out of the private-message queue."}</span>
-          ${socialPlatformSummary(rows)}
-        </div>
-        ${filterBar(false, allowedChannels)}
-      </header>
-      ${queueTable(rows)}
-    </section>
-  `);
+            : "Public interaction work stays out of the private-message queue.",
+      state.queuePage.loaded ? socialPlatformSummary(rows) : "",
+      queueControls(),
+      quickFilterBar(),
+      filterBar(false, allowedChannels),
+      pagedQueue(rows)));
 }
 
 function dmsView() { return socialGroupView("dm"); }
 function commentsView() { return socialGroupView("comment"); }
 
-function pendingApprovals() {
-  const approvals = [];
-  for (const row of state.queue) {
-    if (row.escalation_required || ["medium", "high", "critical"].includes(row.risk_level)) {
-      approvals.push({
-        id: `approval-${row.id}`,
-        conversationId: row.id,
-        title: row.subject,
-        contact: row.display_name,
-        action: row.abuse_label && row.abuse_label !== "none" ? "Moderation action" : "Reply review",
-        risk: row.risk_level,
-        priority: row.priority_label,
-        rationale: row.next_action,
-      });
-    }
-  }
-  return approvals;
+let operatorEvidenceRequest = 0;
+async function loadOperatorEvidence() {
+  const request = ++operatorEvidenceRequest;
+  state.approvals = null; state.workflows = null;
+  state.approvalsError = null; state.workflowsError = null;
+  await Promise.all([
+    client.operatorApprovals().then(data => {
+      if (request !== operatorEvidenceRequest) return;
+      if (data.ok !== true || !Array.isArray(data.approvals) ||
+        !Number.isSafeInteger(data.total) || data.total < data.approvals.length || !data.observedAt) throw new Error("Approval evidence invalid.");
+      state.approvals = data;
+    }).catch(error => { if (request === operatorEvidenceRequest) state.approvalsError = error.message || "Approval evidence unavailable."; }),
+    client.operatorWorkflows().then(data => {
+      if (request !== operatorEvidenceRequest) return;
+      if (data.ok !== true || !Array.isArray(data.workflows) || !data.observedAt) throw new Error("Workflow evidence invalid.");
+      state.workflows = data;
+    }).catch(error => { if (request === operatorEvidenceRequest) state.workflowsError = error.message || "Workflow evidence unavailable."; }),
+  ]);
+  if (request === operatorEvidenceRequest && ["dashboard", "approvals", "workflows"].includes(state.view)) render();
 }
-
 function approvalsView() {
-  const approvals = pendingApprovals();
+  const evidence = state.approvals;
   return shell(`
-    ${pageHeader("Approvals", "Review requirements in the loaded queue. Risky actions remain parked until an authorised reviewer makes the decision.")}
-    <div class="cards-list">
-      ${approvals.length ? approvals.map((approval) => `
-        <article class="approval-card">
-          <div class="approval-icon">${icons.approval}</div>
-          <div class="approval-copy">
-            <div>
-              ${priorityPill(approval.priority)}
-              <span class="risk-label">${escapeHtml(titleCase(approval.risk || "unknown"))} risk</span>
-            </div>
-            <h3>${escapeHtml(approval.title)}</h3>
-            <p>${escapeHtml(approval.rationale || "Review evidence and scope.")}</p>
-            <small>${escapeHtml(approval.contact || "Unknown contact")} · ${escapeHtml(approval.action)}</small>
-          </div>
-          <div class="approval-actions"><button class="button secondary" data-conversation-id="${escapeHtml(approval.conversationId)}">Review context</button></div>
-        </article>
-      `).join("") : emptyState("No approvals in the loaded queue", "Refresh the queue to check for new review requirements.")}
-    </div>
+    ${pageHeader("Approvals", "Unexpired pending approval records from AIMS. Decisions remain in verified conversation context.",
+      '<button class="button secondary" data-action="refresh-operator-evidence">Refresh approvals</button>')}
+    ${state.approvalsError ? `<p role="alert">${escapeHtml(state.approvalsError)} No decision state inferred.</p>`
+      : !evidence ? '<p role="status">Checking pending approvals…</p>'
+      : `<p role="status">${evidence.approvals.length} of ${evidence.total} pending records · ${escapeHtml(formatDateTime(evidence.observedAt))}</p>
+      ${evidence.total > evidence.approvals.length ? '<p>Showing the oldest 200; refresh after reviewing records.</p>' : ""}
+      <div class="cards-list">${evidence.approvals.length ? evidence.approvals.map(item => staticMarkup("operator-approval-card",
+      icons.approval,
+      escapeHtml(titleCase(item.risk_level || "unknown")),
+      escapeHtml(item.subject || "Conversation"),
+      escapeHtml(titleCase(item.action_type)),
+      escapeHtml(titleCase(item.target_type)),
+      escapeHtml(item.display_name || "Unknown contact"),
+      escapeHtml(formatDateTime(item.requested_at)),
+      escapeHtml(item.expires_at ? formatDateTime(item.expires_at) : "No expiry"),
+      escapeHtml(item.conversation_id))).join("")
+        : emptyState("No pending approvals", "No unexpired pending records at the time of observation.")}</div>`}
   `);
 }
 
@@ -795,41 +829,32 @@ function contactsView() {
     ${editor}
     <section class="panel contacts-panel">
       <div class="contact-grid">
-        ${contacts.map((row) => `<article class="contact-card">
-          <div class="avatar large">${escapeHtml((row.display_name || "U").charAt(0))}</div>
-          <div>
-            <strong>${escapeHtml(row.display_name || "Unknown contact")}</strong>
-            <span>${escapeHtml(row.primary_email || `${channelLabel(row.channel)} identity`)}</span>
-            <small>
-              ${escapeHtml(channelLabel(row.channel))} · ${escapeHtml(titleCase(row.intent || "unclassified"))}
-            </small>
-          </div>
-          <div class="contact-card-actions">
-            <button class="button secondary compact" type="button"
-              data-contact-id="${escapeHtml(row.contact_id)}">Manage</button>
-            <button class="icon-button" type="button" data-conversation-id="${escapeHtml(row.id)}"
-              aria-label="Open latest conversation">${icons.arrow}</button>
-          </div>
-        </article>`).join("") || emptyState("No contacts", "Contacts will appear after the first accepted conversation.")}
+        ${contacts.map((row) => staticMarkup("contact-card",
+      escapeHtml((row.display_name || "U").charAt(0)),
+      escapeHtml(row.display_name || "Unknown contact"),
+      escapeHtml(row.primary_email || `${channelLabel(row.channel)} identity`),
+      escapeHtml(channelLabel(row.channel)),
+      escapeHtml(titleCase(row.intent || "unclassified")),
+      escapeHtml(row.contact_id),
+      escapeHtml(row.id),
+      icons.arrow)).join("") || emptyState("No contacts", "Contacts will appear after the first accepted conversation.")}
       </div>
     </section>
   `);
 }
 
 function workflowsView() {
-  const workflowGroups = state.queue.reduce((acc, row) => ({ ...acc, [row.workflow || "unassigned"]: (acc[row.workflow || "unassigned"] || 0) + 1 }), {});
+  const evidence = state.workflows;
   return shell(`
-    ${pageHeader("Workflows", "Monitor workflow assignments in the loaded queue and inspect conversations when intervention is needed.")}
-    <div class="workflow-grid">
-      ${Object.entries(workflowGroups).map(([name, count]) => `${staticMarkup("workflow-card",
-          icons.workflow,
-          escapeHtml(titleCase(name)),
-          count,
-          count === 1 ? "" : "s")}`).join("") || emptyState(
-        "No workflow activity",
-        "Definitions will appear after the backend returns workflow records.",
-      )}
-    </div>
+    ${pageHeader("Workflows", "Recorded AIMS workflow run states, not conversation assignment counts.",
+      '<button class="button secondary" data-action="refresh-operator-evidence">Refresh workflows</button>')}
+    ${state.workflowsError ? `<p role="alert">${escapeHtml(state.workflowsError)} Workflow evidence unavailable.</p>`
+      : !evidence ? '<p role="status">Checking recorded workflows…</p>' : `<p class="muted">Observed ${escapeHtml(formatDateTime(evidence.observedAt))}</p>
+      <div class="workflow-grid">${evidence.workflows.map(row => `<article class="workflow-card">
+      <h3>${escapeHtml(titleCase(row.workflow_key))}</h3><p>${statusPill(row.status)} · ${escapeHtml(row.count)} recorded runs</p>
+      <small>Last updated ${escapeHtml(formatDateTime(row.last_updated_at))}
+      · Next recorded action ${escapeHtml(formatDateTime(row.next_action_at))}</small></article>`).join("")
+      || emptyState("No workflow runs recorded", "No execution records returned by AIMS.")}</div>`}
   `);
 }
 
@@ -841,43 +866,36 @@ function quarantineSummary(item) {
 
 function quarantineView() {
   const authorised = roleAllows(state.bootstrap?.identity?.role, "quarantine");
-  return shell(`
-    ${pageHeader("Quarantine", "Review failures, retry eligible actions, or close obsolete items with a recorded reason.",
+  return shell(staticMarkup("quarantine-layout",
+      pageHeader("Quarantine", "Review failures, retry eligible actions, or close obsolete items with a recorded reason.",
       `<button class="button secondary" data-action="load-quarantine">Refresh</button>
-       ${authorised ? `<button class="button secondary" data-action="tidy-quarantine" ${state.quarantineBusy.has("tidy") ? "disabled" : ""}>Review and tidy</button>` : ""}`)}
-    <section class="panel">
-      <div class="quarantine-filters">
-        <button class="button ${state.quarantineStatus === "active" ? "primary" : "secondary"}" data-quarantine-status="active">Active</button>
-        <button class="button ${state.quarantineStatus === "history" ? "primary" : "secondary"}" data-quarantine-status="history">History</button>
-        <small>Up to 500 records; history follows retention.</small>
-      </div>
-      ${state.quarantine.length ? `<div class="quarantine-list">
+       ${authorised ? `<button class="button secondary" data-action="tidy-quarantine" ${state.quarantineBusy.has("tidy") ? "disabled" : ""}>Review and tidy</button>` : ""}`),
+      state.quarantineStatus === "active" ? "primary" : "secondary",
+      state.quarantineStatus === "history" ? "primary" : "secondary",
+      state.quarantineLoading ? '<p role="status" aria-busy="true">Loading quarantine…</p>'
+        : state.quarantineError ? `<p role="alert">${escapeHtml(state.quarantineError)} Current quarantine status is unknown.</p>`
+        : state.quarantine.length ? `<div class="quarantine-list">
         ${state.quarantine.map((item) => {
           const busy = state.quarantineBusy.has(item.id);
           const active = ["quarantined", "replay_pending"].includes(item.status);
-          return `<article>
-          <div>
-            ${statusPill(item.status, `Quarantine status: ${titleCase(item.status || "unknown")}`)}
-            <span class="channel-label">${escapeHtml(titleCase(item.failure_class || "unknown"))}</span>
-            <h3>${escapeHtml(item.action_type || item.source_type)}</h3>
-            <p>${escapeHtml(quarantineSummary(item))}</p>
-            <small>${escapeHtml(formatDateTime(item.created_at))} · ${Number(item.attempts || 0)} attempts · ${escapeHtml(titleCase(item.action_status || item.status))}</small>
-            ${active && item.replayBlockReason ? `<p>${escapeHtml(item.replayBlockReason)}</p>` : ""}
-            <details><summary>Technical details</summary><pre>${escapeHtml(item.error_message || "")}</pre></details>
-            ${!active && item.metadata?.resolutionReason ? `<p>${escapeHtml(item.metadata.resolutionReason)}</p>` : ""}
-          </div>
-          <div>
-            ${item.conversation_id ? `<button class="button secondary" data-conversation-id="${escapeHtml(item.conversation_id)}">Context</button>` : ""}
-            ${authorised && active ? `
+          return staticMarkup("quarantine-card",
+      statusPill(item.status, `Quarantine status: ${titleCase(item.status || "unknown")}`),
+      escapeHtml(titleCase(item.failure_class || "unknown")),
+      escapeHtml(item.action_type || item.source_type),
+      escapeHtml(quarantineSummary(item)),
+      escapeHtml(formatDateTime(item.created_at)),
+      Number(item.attempts || 0),
+      escapeHtml(titleCase(item.action_status || item.status)),
+      active && item.replayBlockReason ? `<p>${escapeHtml(item.replayBlockReason)}</p>` : "",
+      escapeHtml(item.error_message || ""),
+      !active && item.metadata?.resolutionReason ? `<p>${escapeHtml(item.metadata.resolutionReason)}</p>` : "",
+      item.conversation_id ? `<button class="button secondary" data-conversation-id="${escapeHtml(item.conversation_id)}">Context</button>` : "",
+      authorised && active ? `
               <button class="button primary" data-replay-id="${escapeHtml(item.id)}" ${busy || item.replayAllowed !== true ? "disabled" : ""}>Retry action</button>
               <button class="button secondary" data-resolve-quarantine-id="${escapeHtml(item.id)}" ${busy || item.canResolve !== true ? "disabled" : ""}>Resolve</button>
-              <button class="button secondary" data-dismiss-quarantine-id="${escapeHtml(item.id)}" ${busy || item.canResolve !== true ? "disabled" : ""}>Dismiss</button>` : ""}
-          </div>
-        </article>`;
+              <button class="button secondary" data-dismiss-quarantine-id="${escapeHtml(item.id)}" ${busy || item.canResolve !== true ? "disabled" : ""}>Dismiss</button>` : "");
         }).join("")}
-      </div>` : emptyState(state.quarantineStatus === "history" ? "No history" : "Quarantine is clear", "No matching classified failures.")}
-    </section>
-  `);
+      </div>` : emptyState(state.quarantineStatus === "history" ? "No history" : "Quarantine is clear", "No matching classified failures.")));
 }
 
 function intelligenceBreakerPanel() {
@@ -1086,6 +1104,47 @@ function outreachReplyShadowPanel() {
 
 function analyticsView() {
   const metrics = state.metrics;
+  const header = pageHeader(
+    "Analytics",
+    "Response, resolution, automation and failures",
+    `<button class="button secondary" data-action="load-metrics" ${state.metricsLoading ? "disabled" : ""}>Refresh metrics</button>`,
+  );
+  const notice = state.metricsLoading ? staticMarkup("analytics-loading")
+    : state.metricsError ? staticMarkup(metrics ? "analytics-previous-error" : "analytics-initial-error",
+      escapeHtml(state.metricsError)) : "";
+  if (!metrics) return shell(`${header}${notice || staticMarkup("analytics-not-loaded")}`);
+  const maximum = Math.max(1, ...metrics.channels.map((row) => row.count));
+  const countList = (rows, label) => rows === null ? '<p>Not available from this backend version.</p>'
+    : rows.length ? `<ul>${rows.map((row) => `<li>${escapeHtml(label(row))}: <strong>${row.count}</strong></li>`).join("")}</ul>`
+      : '<p>No recorded outcomes in this reporting window.</p>';
+  return shell(`
+    ${header}${notice}
+    ${staticMarkup("analytics-period", escapeHtml(formatDateTime(metrics.period?.from)),
+      escapeHtml(formatDateTime(metrics.period?.to)), escapeHtml(formatDateTime(state.metricsLoadedAt)))}
+    ${staticMarkup("metric-grid",
+      summaryCard("Conversation volume", metrics.conversations, "Window", "blue"),
+      summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan"),
+      summaryCard("Resolved conversations", metrics.resolved, "Created this window", "green"),
+      summaryCard("Quarantine events", metrics.failureCount, "This window", "red"),
+      summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green"),
+      summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue"))}
+    ${staticMarkup("analytics-volume", metrics.channels.map(({ channel, count }) => `<div>
+      <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
+    </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
+    ${staticMarkup("analytics-autonomy", countList(metrics.autonomy,
+      (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`))}
+    ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
+      countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
+      metrics.newsletterRequests
+        ? countList(Object.entries(metrics.newsletterRequests).map(([outcome, count]) => ({ outcome, count })), (row) => titleCase(row.outcome))
+        : '<p>Request counters unavailable.</p>')}
+    ${staticMarkup("worker-health", escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown")),
+      escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt)),
+      (metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}): ${escapeHtml(titleCase(worker.status))}</li>`).join(""))}
+  `);
+}
+
+function intelligenceView() {
   const digest = state.intelligenceDigest;
   const m = state.intelligenceState || {}, r = m.reflectionReport || {}, shadow = m.shadowGovernance;
   const autonomy = shadow?.autonomy || {};
@@ -1121,51 +1180,14 @@ function analyticsView() {
     digest.attribution?.expired_no_signal, digest.attribution?.confounded, digest.attribution?.missing,
     digest.corrections?.total, digest.learnedChanges?.state, digest.cost?.state,
   ].map((v, i) => i > 7 ? escapeHtml(v || "Unavailable") : Number.isSafeInteger(v) && v >= 0 ? v : "Unavailable") : [];
-  const header = pageHeader(
-    "Analytics",
-    "Response, resolution, automation and failures",
-    `<button class="button secondary" data-action="load-metrics" ${state.metricsLoading ? "disabled" : ""}>Refresh metrics</button>`,
-  );
-  const notice = state.metricsLoading ? staticMarkup("analytics-loading")
-    : state.metricsError ? staticMarkup(metrics ? "analytics-previous-error" : "analytics-initial-error",
-      escapeHtml(state.metricsError)) : "";
-  if (!metrics) return shell(`${header}${notice || staticMarkup("analytics-not-loaded")}`);
-  const maximum = Math.max(1, ...metrics.channels.map((row) => row.count));
-  const countList = (rows, label) => rows === null ? '<p>Not available from this backend version.</p>'
-    : rows.length ? `<ul>${rows.map((row) => `<li>${escapeHtml(label(row))}: <strong>${row.count}</strong></li>`).join("")}</ul>`
-      : '<p>No recorded outcomes in this reporting window.</p>';
   return shell(`
-    ${header}${notice}
-    ${staticMarkup("analytics-period", escapeHtml(formatDateTime(metrics.period?.from)),
-      escapeHtml(formatDateTime(metrics.period?.to)), escapeHtml(formatDateTime(state.metricsLoadedAt)))}
-    ${staticMarkup("metric-grid",
-      summaryCard("Conversation volume", metrics.conversations, "Window", "blue"),
-      summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan"),
-      summaryCard("Resolved conversations", metrics.resolved, "Created this window", "green"),
-      summaryCard("Quarantine events", metrics.failureCount, "This window", "red"),
-      summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green"),
-      summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue"))}
-    ${staticMarkup("analytics-volume", metrics.channels.map(({ channel, count }) => `<div>
-      <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
-    </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
-    ${staticMarkup("analytics-autonomy", countList(metrics.autonomy,
-      (row) => `${channelLabel(row.channel)} · ${titleCase(row.outcome)}${row.reason ? ` · ${titleCase(row.reason)}` : ""}`))}
+    ${pageHeader("Intelligence", "Learning evidence, competence and governed safety controls.",
+      `<button class="button secondary" data-action="load-metrics" ${state.metricsLoading ? "disabled" : ""}>Refresh evidence</button>`)}
+    ${state.metricsLoading ? '<p role="status">Loading evidence…</p>' : ""}
+    ${state.metricsError ? `<p role="alert">${escapeHtml(state.metricsError)}</p>` : ""}
     ${staticMarkup(digestTemplate, digestMessage, ...digestValues)}
-    ${selfModelPanel}
-    ${shadowPanel}
-    ${intelligenceBreakerPanel()}
-    ${intelligenceCompetencePanel()}
-    ${intelligenceObservationsPanel()}
-    ${intelligenceLessonsPanel()}
-    ${outreachReplyShadowPanel()}
-    ${staticMarkup("newsletter-panel", staticMarkup("newsletter-header"),
-      countList(metrics.newsletter, (row) => titleCase(row.outcome)), staticMarkup("newsletter-note"),
-      metrics.newsletterRequests
-        ? countList(Object.entries(metrics.newsletterRequests).map(([outcome, count]) => ({ outcome, count })), (row) => titleCase(row.outcome))
-        : '<p>Request counters unavailable.</p>')}
-    ${staticMarkup("worker-health", escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown")),
-      escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt)),
-      (metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}): ${escapeHtml(titleCase(worker.status))}</li>`).join(""))}
+    ${selfModelPanel}${shadowPanel}${intelligenceBreakerPanel()}${intelligenceCompetencePanel()}
+    ${intelligenceObservationsPanel()}${intelligenceLessonsPanel()}${outreachReplyShadowPanel()}
   `);
 }
 
@@ -1185,23 +1207,21 @@ function manualMailView() {
     <span>${escapeHtml(item.subject || "(No subject)")}</span>
     <time>${escapeHtml(formatRelativeTime(item.receivedAt))}</time>
   </button>`).join("");
-  return shell(`
-    ${pageHeader(
+  return shell(staticMarkup("manual-mail-layout",
+      pageHeader(
       "Mail",
       "Read and send manual email. These mailboxes remain outside AIMS automation.",
       `<button class="button primary" data-action="compose-mail" ${account?.enabled ? "" : "disabled"}>Compose</button>`,
-    )}
-    ${staticMarkup("manual-mail-toolbar",
+    ),
+      staticMarkup("manual-mail-toolbar",
           accountButtons || '<span class="muted">No manual mailboxes are configured.</span>',
           folderOptions,
-          account?.enabled ? "" : "disabled")}
-    <section class="manual-mail-layout">
-      <div class="panel manual-mail-list">
-        <header><strong>${escapeHtml(account?.address || "Mailbox")}</strong><span>${mail.messages.length} recent</span></header>
-        ${mail.loading ? '<div class="loading-state" aria-busy="true">Loading mail…</div>'
-          : (rows || emptyState("No recent mail", "This mailbox has no recent messages."))}
-      </div>
-      <div class="panel manual-mail-reader">${selected ? `
+          account?.enabled ? "" : "disabled"),
+      escapeHtml(account?.address || "Mailbox"),
+      mail.messages.length,
+      mail.loading ? '<div class="loading-state" aria-busy="true">Loading mail…</div>'
+          : (rows || emptyState("No recent mail", "This mailbox has no recent messages.")),
+      selected ? `
         ${staticMarkup("mail-reader",
           escapeHtml(selected.subject || "(No subject)"),
           escapeHtml(selected.from?.name || selected.from?.address || "Unknown sender"),
@@ -1209,10 +1229,8 @@ function manualMailView() {
           escapeHtml(formatDateTime(selected.receivedAt)),
           moveOptions,
           escapeHtml(selected.text || "(No plain-text content)"))}
-      ` : emptyState("Select a message", "Choose an email to read it here.")}</div>
-    </section>
-    ${staticMarkup("mail-compose", escapeHtml(account?.address || ""), icons.close)}
-  `);
+      ` : emptyState("Select a message", "Choose an email to read it here."),
+      staticMarkup("mail-compose", escapeHtml(account?.address || ""), icons.close)));
 }
 
 function settingsView() {
@@ -1247,38 +1265,35 @@ function settingsView() {
     }).join(""),
     canManageSocial ? staticMarkup("settings-social-actions", state.socialBusy ? "disabled aria-busy=\"true\"" : "")
       + (state.socialBusy ? '<p class="async-status" role="status" aria-live="polite">Updating social provider status…</p>' : "") : "");
-  return shell(`
-    ${pageHeader(
+  return shell(staticMarkup("settings-layout",
+      pageHeader(
       "Settings",
       "Identity and channels.",
       `<button class="button secondary" data-action="load-social-status">Refresh</button>`,
-    )}
-<div class="settings-grid">
-${staticMarkup("settings-connection",
+    ),
+      staticMarkup("settings-connection",
           escapeHtml(config.apiBaseUrl),
-          escapeHtml(state.bootstrap?.apiVersion || "Unknown"))}
-${staticMarkup("settings-display", displayDensity === "comfortable" ? "checked" : "")}
-${document.getElementById("audio-settings").innerHTML}
-${staticMarkup("settings-identity",
+          escapeHtml(state.bootstrap?.apiVersion || "Unknown")),
+      staticMarkup("settings-identity",
           escapeHtml(identity.actor || "Unknown"),
           escapeHtml(titleCase(identity.role || "read_only")),
-          escapeHtml(identity.strategy || "Unknown"))}
-${staticMarkup("settings-email",
+          escapeHtml(identity.strategy || "Unknown")),
+      staticMarkup("settings-display", displayDensity === "comfortable" ? "checked" : ""),
+      document.getElementById("audio-settings").innerHTML,
+      staticMarkup("settings-email",
           !emailLoaded ? "Unknown" : email.enabled ? "Enabled" : "Disabled",
           escapeHtml(!emailLoaded ? "Unknown" : emailAccount.address || "Not configured"),
           !emailLoaded ? "Unknown" : emailAccount.workerRunning ? "Polling" : emailAccount.workerStarted ? "Scheduled" : "Off",
           escapeHtml(!emailLoaded ? "Unknown" : emailPollState.lastSuccessAt ? formatDateTime(emailPollState.lastSuccessAt) : "None"),
           !chatLoaded ? "Unknown" : chat.enabled ? `Enabled · ${escapeHtml(chat.transport || "unknown")}` : "Disabled",
           !chatLoaded ? "Unknown" : chat.aiWorkflowEnabled ? "Enabled" : "Disabled",
-          emailPollActions)}
-${socialSetup}
-${staticMarkup("settings-responsive",
+          emailPollActions),
+      socialSetup,
+      staticMarkup("settings-responsive",
           escapeHtml(state.bootstrap?.responsiveContract?.minimumWidth || 320),
           escapeHtml(state.bootstrap?.responsiveContract?.pagination || "cursor"),
-          escapeHtml((state.bootstrap?.responsiveContract?.actions || []).join(", ")))}
-${document.getElementById("security-boundary").innerHTML}
-</div>
-  `);
+          escapeHtml((state.bootstrap?.responsiveContract?.actions || []).join(", "))),
+      document.getElementById("security-boundary").innerHTML));
 }
 
 function workspaceView() {
@@ -1344,30 +1359,22 @@ function workspaceView() {
     .slice(0, 3)
     .map((reason) => titleCase(String(reason).replaceAll(":", " ").replaceAll("_", " ")))
     .join(" · ") || "Safe grounded response";
-  return shell(`
-    <section class="workspace-header">
-      <button class="back-button" data-view="${workspaceInboxView()}">‹ <span>${workspaceInboxView() === "dms" ? "DMs" : workspaceInboxView() === "comments" ? "Comments" : "Inbox"}</span></button>
-      <div>
-        <nav class="workspace-breadcrumb" aria-label="Breadcrumb">
-          <button type="button" data-view="inbox">Unified inbox</button><span>/</span>
-          ${workspaceInboxView() !== "inbox"
+  return shell(staticMarkup("workspace-layout",
+      workspaceInboxView(),
+      workspaceInboxView() === "dms" ? "DMs" : workspaceInboxView() === "comments" ? "Comments" : "Inbox",
+      workspaceInboxView() !== "inbox"
             ? `<button type="button" data-view="${workspaceInboxView()}">
                 ${workspaceInboxView() === "dms" ? "DMs" : "Comments"}
               </button><span>/</span>`
-            : ""}
-          <strong>${escapeHtml(conversation.subject || "Conversation")}</strong>
-        </nav>
-        <div class="workspace-title">
-          <h1>${escapeHtml(conversation.subject || "Conversation")}</h1>
-          ${statusPill(operations.operational_status || conversation.status)}
-        </div>
-        <p>${escapeHtml(contact.display_name || contact.primary_email || "Unknown contact")}
-          · ${escapeHtml(channelLabel(conversation.channel))}
-          · Updated ${escapeHtml(formatRelativeTime(conversation.last_message_at))}</p>
-      </div>
-      <div class="workspace-actions">
-        ${canReply ? `<button class="button secondary" data-action="analyse">Run AI analysis</button>` : ""}
-        ${currentStatus === "archived"
+            : "",
+      escapeHtml(conversation.subject || "Conversation"),
+      escapeHtml(conversation.subject || "Conversation"),
+      statusPill(operations.operational_status || conversation.status),
+      escapeHtml(contact.display_name || contact.primary_email || "Unknown contact"),
+      escapeHtml(channelLabel(conversation.channel)),
+      escapeHtml(formatRelativeTime(conversation.last_message_at)),
+      canReply ? `<button class="button secondary" data-action="analyse">Run AI analysis</button>` : "",
+      currentStatus === "archived"
           ? `<span class="archive-state">Archived</span>`
           : themedSelect({
             id: "workspace-status",
@@ -1377,8 +1384,8 @@ function workspaceView() {
             className: "workspace-status-select",
             options: ["open", "pending", "snoozed", "resolved", "blocked", "quarantined", "escalated"]
               .map((status) => ({ value: status, label: titleCase(status) })),
-          })}
-        ${(currentStatus === "resolved" && roleAllows(role, "status")) || roleAllows(role, "retention") ? `<details class="action-overflow">
+          }),
+      (currentStatus === "resolved" && roleAllows(role, "status")) || roleAllows(role, "retention") ? `<details class="action-overflow">
           <summary class="icon-button" aria-label="More conversation actions">${icons.more}</summary>
           <div class="action-overflow-menu">
             ${currentStatus === "resolved" && roleAllows(role, "status")
@@ -1386,30 +1393,21 @@ function workspaceView() {
               : ""}
             ${roleAllows(role, "retention") ? `<button class="button danger" type="button" data-action="delete-conversation">Delete conversation</button>` : ""}
           </div>
-        </details>` : ""}
-      </div>
-    </section>
-    <div class="workspace-grid">
-      <section class="panel thread-panel">
-        <header class="panel-header">
-          <div><strong>Conversation</strong><span>${conversation.messages?.length || 0} messages</span></div>
-          <span class="channel-label channel-label-${escapeHtml(conversation.channel)}">
-            ${escapeHtml(channelLabel(conversation.channel))}
-          </span>
-        </header>
-        <div class="message-thread">
-          ${(conversation.messages || []).map((message) => `${staticMarkup("workspace-message",
+        </details>` : "",
+      conversation.messages?.length || 0,
+      escapeHtml(conversation.channel),
+      escapeHtml(channelLabel(conversation.channel)),
+      (conversation.messages || []).map((message) => `${staticMarkup("workspace-message",
           message.direction === "outbound" ? "outbound" : "inbound",
           escapeHtml((message.sender || (message.direction === "outbound" ? "A" : "V")).charAt(0).toUpperCase()),
           escapeHtml(message.sender || (
                   message.direction === "outbound" ? "AIMS" : contact.display_name || "Visitor"
                 )),
           escapeHtml(formatDateTime(message.received_at || message.created_at)),
-          escapeHtml(message.body_text || ""))}`).join("") || emptyState("No messages", "The conversation record contains no message bodies.")}
-        </div>
-        ${correctionPanel}
-        ${outcomePanel}
-        ${canReply ? `
+          escapeHtml(message.body_text || ""))}`).join("") || emptyState("No messages", "The conversation record contains no message bodies."),
+      correctionPanel,
+      outcomePanel,
+      canReply ? `
           ${staticMarkup("reply-composer", replyDisabled ? "disabled" : "",
             socialThread?.thread_type === "comment" && socialCapabilities?.privateCommentReplies
               ? `<label class="reply-mode"><span>Reply mode</span>${themedSelect({
@@ -1423,20 +1421,16 @@ function workspaceView() {
                 ],
               })}</label>`
               : turn ? staticMarkup("outreach-reply-pin", escapeHtml(turn)) : "", replyStatus, replyLabel)}
-        ` : `<div class="read-only-banner">Read-only role. Reply and mutation controls are disabled.</div>`}
-      </section>
-      <nav class="workspace-context-tabs" aria-label="Conversation context">
-        ${[
+        ` : `<div class="read-only-banner">Read-only role. Reply and mutation controls are disabled.</div>`,
+      [
           ["details", "Details"],
           ["ai", "AI"],
           ...(socialThread ? [["actions", "Actions"]] : []),
           ["notes", "Notes"],
         ].map(([key, label]) => `<button type="button" data-workspace-context="${key}"
           class="${state.workspaceContextTab === key ? "active" : ""}"
-          aria-pressed="${state.workspaceContextTab === key}">${label}</button>`).join("")}
-      </nav>
-      <aside class="workspace-aside">
-        ${staticMarkup("workspace-contact",
+          aria-pressed="${state.workspaceContextTab === key}">${label}</button>`).join(""),
+      staticMarkup("workspace-contact",
           state.workspaceContextTab === "details" ? "context-active" : "",
           escapeHtml((contact.display_name || "U").charAt(0).toUpperCase()),
           escapeHtml(contact.display_name || "Unknown contact"),
@@ -1447,26 +1441,16 @@ function workspaceView() {
           escapeHtml(titleCase(conversation.workflow || "unassigned")),
           roleAllows(role, "assign") ? staticMarkup("workspace-handling", assignedToMe ? "" : "active", !assignedToMe, assignedToMe ? "active" : "", assignedToMe,
             assignedToMe ? `${escapeHtml(actor)} is handling this conversation. AIMS autonomous replies are paused.`
-              : "AIMS can analyse and reply under the active automation policies.") : "")}
-        ${socialThread ? `<section class="panel detail-card social-control-card ${state.workspaceContextTab === "actions" ? "context-active" : ""}" data-context-section="actions">
-          <header>
-            <strong>${socialThread.thread_type === "dm" ? "DM controls" : "Comment controls"}</strong>
-            <span class="channel-label channel-label-${escapeHtml(socialThread.platform)}">
-              ${escapeHtml(channelLabel(socialThread.platform))}
-            </span>
-          </header>
-          <dl>
-            <div>
-              <dt>Interaction</dt>
-              <dd>${escapeHtml(socialThread.thread_type === "dm" ? "Direct message" : "Comment")}</dd>
-            </div>
-            <div>
-              <dt>Provider status</dt>
-              <dd>${escapeHtml(titleCase(socialThread.provider_status || "unknown"))}</dd>
-            </div>
-            <div><dt>Account</dt><dd>${escapeHtml(socialThread.account_id || "Unknown")}</dd></div>
-          </dl>
-          ${socialMonitorOnly
+              : "AIMS can analyse and reply under the active automation policies.") : ""),
+      socialThread ? staticMarkup("workspace-social-controls",
+      state.workspaceContextTab === "actions" ? "context-active" : "",
+      socialThread.thread_type === "dm" ? "DM controls" : "Comment controls",
+      escapeHtml(socialThread.platform),
+      escapeHtml(channelLabel(socialThread.platform)),
+      escapeHtml(socialThread.thread_type === "dm" ? "Direct message" : "Comment"),
+      escapeHtml(titleCase(socialThread.provider_status || "unknown")),
+      escapeHtml(socialThread.account_id || "Unknown"),
+      socialMonitorOnly
             ? `<p class="social-lock-note">Monitoring-only mode is active. Provider mutations remain locked until
                 the live intake canaries are accepted.</p>`
             : canReply ? `<div class="social-action-grid">
@@ -1486,39 +1470,35 @@ function workspaceView() {
                   data-moderation-status="rejected">Request reject</button>`
               : ""}
             ${socialThread.thread_type === "comment" && socialCapabilities?.deleteComments ? `<button class="button danger compact" data-social-approval="delete">Request delete</button>` : ""}
-          </div>` : ""}
-          ${!socialMonitorOnly && executableModerationApprovals.length ? `<div class="approved-action-list">
+          </div>` : "",
+      !socialMonitorOnly && executableModerationApprovals.length ? `<div class="approved-action-list">
             <strong>Approved actions ready</strong>
             ${executableModerationApprovals.map((approval) => `<button class="button primary compact"
               data-social-approved-id="${escapeHtml(approval.id)}">
               Execute ${escapeHtml(titleCase(approval.action_type || "action"))}
             </button>`).join("")}
-          </div>` : ""}
-        </section>` : ""}
-        <section class="panel detail-card ai-card ${state.workspaceContextTab === "ai" ? "context-active" : ""}" data-context-section="ai">
-          <header><strong>AIMS analysis</strong><span class="ai-state risk-${escapeHtml(aiState.risk_level || "unknown")}">${escapeHtml(titleCase(aiState.risk_level || "Unanalysed"))}</span></header>
-          <p class="ai-summary">${escapeHtml(aiState.summary_text || "No current summary has been returned.")}</p>
-          <dl>
-            <div><dt>Intent</dt><dd>${escapeHtml(titleCase(aiState.intent || "Unknown"))}</dd></div>
-            <div>
-              <dt>Priority</dt>
-              <dd>${escapeHtml(titleCase(aiState.priority_label || "Unknown"))}${aiState.priority_score !== undefined
+          </div>` : "") : "",
+      state.workspaceContextTab === "ai" ? "context-active" : "",
+      escapeHtml(aiState.risk_level || "unknown"),
+      escapeHtml(titleCase(aiState.risk_level || "Unanalysed")),
+      escapeHtml(aiState.summary_text || "No current summary has been returned."),
+      escapeHtml(titleCase(aiState.intent || "Unknown")),
+      escapeHtml(titleCase(aiState.priority_label || "Unknown")),
+      aiState.priority_score !== undefined
                 ? ` (${escapeHtml(aiState.priority_score)})`
-                : ""}</dd>
-            </div>
-            <div><dt>Sentiment</dt><dd>${escapeHtml(titleCase(aiState.sentiment || "Unknown"))}</dd></div>
-            <div><dt>Next action</dt><dd>${escapeHtml(aiState.next_action || "Not set")}</dd></div>
-          </dl>
-          ${drafts.length ? `<div class="draft-box"><strong>Latest draft</strong><p>${escapeHtml(drafts[0].body_text || drafts[0].content || "")}</p>
-            ${canReply ? staticMarkup("workspace-draft-button") : ""}</div>` : ""}
-          ${latestAutoSent ? `${staticMarkup("workspace-auto-sent",
+                : "",
+      escapeHtml(titleCase(aiState.sentiment || "Unknown")),
+      escapeHtml(aiState.next_action || "Not set"),
+      drafts.length ? `<div class="draft-box"><strong>Latest draft</strong><p>${escapeHtml(drafts[0].body_text || drafts[0].content || "")}</p>
+            ${canReply ? staticMarkup("workspace-draft-button") : ""}</div>` : "",
+      latestAutoSent ? `${staticMarkup("workspace-auto-sent",
           escapeHtml(channelLabel(latestAutoSentDetails.channel || conversation.channel)),
           escapeHtml(autoSentConfidence),
           escapeHtml(autoSentGrounding),
           escapeHtml(latestAutoSentDetails.model || "Deterministic"),
           escapeHtml(autoSentReasons),
-          escapeHtml(formatDateTime(latestAutoSent.occurred_at || latestAutoSent.created_at)))}` : ""}
-          ${pendingApproval ? `<div class="approval-box">
+          escapeHtml(formatDateTime(latestAutoSent.occurred_at || latestAutoSent.created_at)))}` : "",
+      pendingApproval ? `<div class="approval-box">
             <strong>Approval required</strong>
             <p>${escapeHtml(pendingApproval.rationale
               || `Review ${titleCase(pendingApproval.action_type || "action")} scope and evidence.`)}</p>
@@ -1528,9 +1508,8 @@ function workspaceView() {
               <button class="button primary" data-approval-id="${escapeHtml(pendingApproval.id)}"
                 data-decision="approve">Approve</button>
             </div>` : ""}
-          </div>` : ""}
-        </section>
-        ${attachments.length ? `<section class="panel detail-card attachment-card ${state.workspaceContextTab === "details" ? "context-active" : ""}" data-context-section="details">
+          </div>` : "",
+      attachments.length ? `<section class="panel detail-card attachment-card ${state.workspaceContextTab === "details" ? "context-active" : ""}" data-context-section="details">
           <header><strong>Attachments</strong><span>${attachments.length}</span></header>
           <div class="attachment-list">
             ${attachments.map((attachment) => {
@@ -1548,21 +1527,15 @@ function workspaceView() {
                     </span>`)}`;
             }).join("")}
           </div>
-        </section>` : ""}
-        <section class="panel detail-card ${state.workspaceContextTab === "notes" ? "context-active" : ""}" data-context-section="notes">
-          <header><strong>Private notes</strong><span>${workspace.notes?.length || 0}</span></header>
-          <div class="notes-list">
-            ${(workspace.notes || []).slice(0, 4).map((note) => `<article>
+        </section>` : "",
+      state.workspaceContextTab === "notes" ? "context-active" : "",
+      workspace.notes?.length || 0,
+      (workspace.notes || []).slice(0, 4).map((note) => `<article>
               <strong>${escapeHtml(note.author || note.created_by || "Operator")}</strong>
               <p>${escapeHtml(note.body_text || "")}</p>
               <small>${escapeHtml(formatRelativeTime(note.created_at))}</small>
-            </article>`).join("") || `<p class="muted">No private notes.</p>`}
-          </div>
-          ${roleAllows(role, "note") ? staticMarkup("note-composer") : ""}
-        </section>
-      </aside>
-    </div>
-  `);
+            </article>`).join("") || `<p class="muted">No private notes.</p>`,
+      roleAllows(role, "note") ? staticMarkup("note-composer") : ""));
 }
 
 async function downloadAttachment(attachmentId, button) {
@@ -1638,21 +1611,18 @@ function outreachView() {
       + `<td>${escapeHtml(row.updated_at ? formatDateTime(row.updated_at) : "Unavailable")}</td><td>${action}</td></tr>`;
   }).join("")}
     </tbody></table></div>` : emptyState("No delivery evidence recorded", `No ${campaign} outbox records have been returned by AIMS.`);
-  return shell(`
-    ${pageHeader("Outreach operations", "Authenticated controls and evidence for Guest Article and Book Feature campaigns.",
-      `<button class="button secondary" data-action="refresh-outreach" ${state.outreachLoading ? "disabled" : ""}>${state.outreachLoading ? "Refreshing…" : "Refresh"}</button>`)}
-    ${state.outreachError ? `<div class="snapshot-warning" role="alert">${escapeHtml(state.outreachError)}</div>` : ""}
-    <div class="summary-grid outreach-summary">
-      ${card("Guest Article", guest ? guest.sendEnabled ? "Sending configured on" : "Sending off" : "Unavailable",
-    guest ? `Automation ${guest.enabled ? "enabled" : "disabled"}` : "Status unavailable")}
-      ${card("Book Feature", 
+  return shell(staticMarkup("outreach-layout",
+      pageHeader("Outreach operations", "Authenticated controls and evidence for Guest Article and Book Feature campaigns.",
+      `<button class="button secondary" data-action="refresh-outreach" ${state.outreachLoading ? "disabled" : ""}>${state.outreachLoading ? "Refreshing…" : "Refresh"}</button>`),
+      state.outreachError ? `<div class="snapshot-warning" role="alert">${escapeHtml(state.outreachError)}</div>` : "",
+      card("Guest Article", guest ? guest.sendEnabled ? "Sending configured on" : "Sending off" : "Unavailable",
+    guest ? `Automation ${guest.enabled ? "enabled" : "disabled"}` : "Status unavailable"),
+      card("Book Feature", 
         bookStatus?.mode ? String(bookStatus.mode).replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()) : "Unavailable",
         bookStatus ? bookStatus.dispatchEnabled === true
-    ? "Dispatch enabled" : bookStatus.dispatchEnabled === false ? "No dispatch authorised" : "Dispatch status unavailable" : "Status unavailable")}
-    </div>
-    <section class="panel outreach-panel">
-      ${staticMarkup("outreach-shared-heading")}
-      ${bookStatus ? `<p>Scheduler owner: ${escapeHtml(show(bookStatus.schedulerOwner))} · Pilot authorised: `
+    ? "Dispatch enabled" : bookStatus.dispatchEnabled === false ? "No dispatch authorised" : "Dispatch status unavailable" : "Status unavailable"),
+      staticMarkup("outreach-shared-heading"),
+      bookStatus ? `<p>Scheduler owner: ${escapeHtml(show(bookStatus.schedulerOwner))} · Pilot authorised: `
     + `${bookStatus.pilotAuthorised === true ? "Yes" : bookStatus.pilotAuthorised === false ? "No" : "Unavailable"}`
     + ` · Configuration version: ${escapeHtml(show(bookStatus.configurationVersion))}</p>
       <dl class="outreach-status-grid">
@@ -1662,43 +1632,39 @@ function outreachView() {
         ${field("Daily cap", show(bookStatus.dailyCap))}
       </dl>
       ${staticMarkup("outreach-mode-controls", bookStatus.dispatchEnabled ? "" : "disabled")}`
-    : `<p role="status">Book Feature status unavailable: ${escapeHtml(state.outreach?.bookStatus?.error || "refresh to retry")}</p>`}
-    </section>
-    <section class="panel outreach-panel">
-      ${staticMarkup("outreach-guest-heading")}
-      ${guest ? `<dl class="outreach-status-grid">
+    : `<p role="status">Book Feature status unavailable: ${escapeHtml(state.outreach?.bookStatus?.error || "refresh to retry")}</p>`,
+      [["guest", "Guest Article"], ["book", "Book Feature"]].map(([key, label]) => `<button class="quick-filter ${state.outreachTab === key ? "active" : ""}" data-outreach-tab="${key}"
+        aria-pressed="${state.outreachTab === key}">${label}</button>`).join(""),
+      state.outreachTab !== "guest" ? "hidden" : "",
+      staticMarkup("outreach-guest-heading"),
+      guest ? `<dl class="outreach-status-grid">
         ${field("Initial sending", guest.sendEnabled ? "Enabled in configuration" : "Disabled")}
         ${field("Automatic follow-up", guest.followUpEnabled ? "Enabled in configuration" : "Disabled")}
         ${field("Maximum follow-ups", show(guest.maxFollowUps))}
         ${field("Daily send cap", show(guest.maxSendsPerDay))}
         ${field("Schedule", `${(guest.schedule?.days || []).join(", ")} · ${show(guest.schedule?.time)} ${show(guest.schedule?.timezone)}`)}
         ${field("Article auto-send", guest.articleAutoSendEnabled ? "Enabled in configuration" : "Disabled")}
-      </dl>` : `<p role="status">Guest Article status unavailable: ${escapeHtml(state.outreach?.guest?.error || "refresh to retry")}</p>`}
-      ${outboxTable(guestOutbox, "Guest Article", "Recent Guest Article delivery evidence", false)}
-    </section>
-    <section class="panel outreach-panel">
-      ${staticMarkup("outreach-book-heading")}
-      ${campaigns ? campaignTable : `<p role="status">Campaign history unavailable: ${escapeHtml(state.outreach?.bookOverview?.error || "refresh to retry")}</p>`}
-      ${occurrences ? `<details class="outreach-occurrences">`
-    + `<summary>Recent scheduled occurrences (${occurrences.length})</summary>${occurrenceList}</details>` : ""}
-      ${outboxTable(recentOutbox, "Book Feature", "Recent Book Feature delivery evidence", true)}
-      ${staticMarkup("outreach-delivery-note")}
-    </section>
-    <section class="panel outreach-panel">${staticMarkup("outreach-measurements-heading")}
-      <dl class="outreach-status-grid">
-        ${field("Candidate references", show(overview?.evidence?.candidateReferences))}
-        ${field("Qualified opportunities", show(overview?.opportunities?.qualified))}
-        ${field("Delivered", show(overview?.delivered))}
-        ${field("Responses", show(overview?.responses))}
-        ${field("Measured cost (USD)", show(overview?.actualCostUsd))}
-        ${field("Unreported cost items", show(overview?.cost?.unknownItems))}
-        ${field("Unknown delivery", show(overview?.outbox?.unknown))}
-        ${field("Queued", show(overview?.outbox?.queued))}
-        ${field("Attribution", show(overview?.attribution))}
-      </dl>
-    </section>
-    ${state.outreach?.loadedAt ? `<p class="muted">Last checked ${escapeHtml(formatDateTime(state.outreach.loadedAt))}.</p>` : ""}
-  `);
+      </dl>` : `<p role="status">Guest Article status unavailable: ${escapeHtml(state.outreach?.guest?.error || "refresh to retry")}</p>`,
+      outboxTable(guestOutbox, "Guest Article", "Recent Guest Article delivery evidence", false),
+      state.outreachTab !== "book" ? "hidden" : "",
+      staticMarkup("outreach-book-heading"),
+      campaigns ? campaignTable : `<p role="status">Campaign history unavailable: ${escapeHtml(state.outreach?.bookOverview?.error || "refresh to retry")}</p>`,
+      occurrences ? `<details class="outreach-occurrences">`
+    + `<summary>Recent scheduled occurrences (${occurrences.length})</summary>${occurrenceList}</details>` : "",
+      outboxTable(recentOutbox, "Book Feature", "Recent Book Feature delivery evidence", true),
+      staticMarkup("outreach-delivery-note"),
+      state.outreachTab !== "book" ? "hidden" : "",
+      staticMarkup("outreach-measurements-heading"),
+      field("Candidate references", show(overview?.evidence?.candidateReferences)),
+      field("Qualified opportunities", show(overview?.opportunities?.qualified)),
+      field("Delivered", show(overview?.delivered)),
+      field("Responses", show(overview?.responses)),
+      field("Measured cost (USD)", show(overview?.actualCostUsd)),
+      field("Unreported cost items", show(overview?.cost?.unknownItems)),
+      field("Unknown delivery", show(overview?.outbox?.unknown)),
+      field("Queued", show(overview?.outbox?.queued)),
+      field("Attribution", show(overview?.attribution)),
+      state.outreach?.loadedAt ? `<p class="muted">Last checked ${escapeHtml(formatDateTime(state.outreach.loadedAt))}.</p>` : ""));
 }
 
 let renderedView = null;
@@ -1746,6 +1712,7 @@ function render() {
     workflows: workflowsView,
     quarantine: quarantineView,
     analytics: analyticsView,
+    intelligence: intelligenceView,
     mail: manualMailView,
     settings: settingsView,
     outreach: outreachView,
@@ -1779,7 +1746,7 @@ function bindEvents() {
   root.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.view)));
   root.querySelectorAll("[data-conversation-id]:not([data-notification-id])").forEach((element) => element.addEventListener("click", (event) => {
     const id = event.currentTarget.dataset.conversationId;
-    if (id) openConversation(id);
+    if (id) { event.stopPropagation(); openConversation(id); }
   }));
   root.querySelectorAll("tr[data-conversation-id]").forEach((row) => row.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openConversation(row.dataset.conversationId); }
@@ -1790,18 +1757,30 @@ function bindEvents() {
   root.querySelectorAll("[data-filter]").forEach((control) => control.addEventListener("change", () => {
     const key = control.dataset.filter;
     state.filters[key] = control.type === "checkbox" ? control.checked : control.value;
-    render();
+    void loadQueuePage();
   }));
-  root.querySelector("#global-search")?.addEventListener("input", (event) => {
-    state.search = event.target.value;
-    if (!["dashboard", "inbox", "dms", "comments"].includes(state.view)) state.view = "inbox";
-    render();
-    requestAnimationFrame(() => {
-      const input = root.querySelector("#global-search");
-      input?.focus();
-      input?.setSelectionRange(state.search.length, state.search.length);
-    });
+  const onQueueSearch = event => {
+    state.search = event.target.value.slice(0, 200);
+    if (!inboxRouteViews.has(state.view)) { navigate("inbox"); return; }
+    clearTimeout(queueSearchTimer);
+    ++queuePageSequence;
+    state.queuePage.cursor = null;
+    queueSearchTimer = setTimeout(() => void loadQueuePage(), 250);
+  };
+  root.querySelector("#global-search")?.addEventListener("input", onQueueSearch);
+  root.querySelector("#queue-search")?.addEventListener("input", onQueueSearch);
+  root.querySelector('[data-action="next-queue"]')?.addEventListener("click", () => loadQueuePage(true));
+  root.querySelectorAll('[data-action="refresh-queue"]').forEach(button => button.addEventListener("click", () => loadQueuePage()));
+  root.querySelector('[data-action="save-filter"]')?.addEventListener("click", () => {
+    state.savedFilter = { filters: { ...state.filters }, search: state.search, view: state.view }; render();
   });
+  root.querySelector('[data-action="restore-filter"]')?.addEventListener("click", () => {
+    if (!state.savedFilter) return;
+    state.filters = { ...state.savedFilter.filters }; state.search = state.savedFilter.search;
+    navigate(state.savedFilter.view);
+  });
+  root.querySelectorAll('[data-action="refresh-operator-evidence"]').forEach(button => button.addEventListener("click", () => { void loadOperatorEvidence(); render(); }));
+  root.querySelectorAll("[data-outreach-tab]").forEach(button => button.addEventListener("click", () => { state.outreachTab = button.dataset.outreachTab; render(); }));
   root.querySelector('[data-action="clear-filters"]')?.addEventListener("click", () => {
     state.filters = {
       status: "",
@@ -1813,7 +1792,8 @@ function bindEvents() {
       overdue: false,
       aiStatus: "",
     };
-    render();
+    state.search = "";
+    void loadQueuePage();
   });
   root.querySelectorAll("[data-quick-filter]").forEach((button) => button.addEventListener("click", () => {
     const key = button.dataset.quickFilter;
@@ -1822,7 +1802,7 @@ function bindEvents() {
     if (key === "open") state.filters.status = "open";
     if (key === "high") state.filters.priority = "high";
     if (key === "mine") state.filters.ownerMode = "person";
-    render();
+    void loadQueuePage();
   }));
   root.querySelectorAll("[data-workspace-context]").forEach((button) => button.addEventListener("click", () => {
     state.workspaceContextTab = button.dataset.workspaceContext || "details";
@@ -2028,10 +2008,14 @@ function navigate(view) {
   state.view = view;
   state.sidebarOpen = false;
   state.notificationOpen = false;
-  if (view === "mail") loadManualMail();
+  clearTimeout(queueSearchTimer);
+  if (!returning) ++queuePageSequence;
+  if (inboxRouteViews.has(view) && !returning) { normaliseFiltersForView(); void loadQueuePage(); }
+  else if (["approvals", "workflows"].includes(view)) { void loadOperatorEvidence(); render(); }
+  else if (view === "mail") loadManualMail();
   else if (view === "outreach") loadOutreach();
-  else if (view === "quarantine" && !state.quarantine.length) loadQuarantine();
-  else if (view === "analytics" && !state.metrics) loadMetrics();
+  else if (view === "quarantine") loadQuarantine();
+  else if (["analytics", "intelligence"].includes(view) && !state.metrics) loadMetrics();
   else if (view === "settings") { state.providerHealth = null; loadSocialStatus({ keepView: true }); }
   else render();
   history.replaceState(null, "", `${location.pathname}${location.search}#${view}`);
@@ -2051,6 +2035,9 @@ let contactRequest = 0;
 let mailRequest = 0;
 async function openConversation(conversationId) {
   if (inboxRouteViews.has(state.view)) {
+    ++queuePageSequence;
+    clearTimeout(queueSearchTimer);
+    state.queuePage.loading = false;
     queueReturn = { view: state.view, filters: { ...state.filters }, scroll: window.scrollY, id: conversationId };
   } else if (state.view === "workspace" && queueReturn) {
     queueReturn.id = conversationId;
@@ -2444,8 +2431,11 @@ async function loadBootstrap() {
     await fetchOperationalStatus();
     const requestedView = location.hash.slice(1);
     state.view = requestedView && routableViews.has(requestedView) ? requestedView : state.view;
-    if (state.view === "analytics") await loadMetrics();
+    if (["analytics", "intelligence"].includes(state.view)) await loadMetrics();
     if (state.view === "outreach") await loadOutreach();
+    if (inboxRouteViews.has(state.view)) { normaliseFiltersForView(); await loadQueuePage(); }
+    if (state.view === "quarantine") await loadQuarantine();
+    void loadOperatorEvidence();
   } catch (error) {
     state.error = error instanceof Error ? error : new Error(String(error));
   } finally {
@@ -2547,13 +2537,17 @@ async function loadQuarantine({ navigate = true } = {}) {
   const filter = state.quarantineStatus;
   const request = ++state.quarantineRequest;
   if (navigate) state.view = "quarantine";
+  state.quarantineLoading = true; state.quarantineError = null; state.quarantine = [];
+  if (state.view === "quarantine") render();
   try {
     const payload = await client.quarantine({ status: filter, limit: 500 });
     if (request !== state.quarantineRequest || filter !== state.quarantineStatus) return;
-    state.quarantine = payload.items || [];
-    if (state.view === "quarantine") render();
+    if (!Array.isArray(payload.items)) throw new Error("Quarantine response invalid.");
+    state.quarantine = payload.items;
   } catch (error) {
-    if (request === state.quarantineRequest) toast(error.message || "Quarantine could not be loaded.", "error");
+    if (request === state.quarantineRequest) state.quarantineError = error.message || "Quarantine could not be loaded.";
+  } finally {
+    if (request === state.quarantineRequest) { state.quarantineLoading = false; if (state.view === "quarantine") render(); }
   }
 }
 
@@ -2561,11 +2555,13 @@ async function loadMetrics() {
   if (state.metricsLoading) return;
   state.metricsLoading = true;
   state.metricsError = null;
-  state.view = "analytics";
   render();
   try {
     const metricsResult = await client.metrics();
     state.metrics = readCommsMetrics(metricsResult);
+    state.metricsLoadedAt = new Date().toISOString();
+  } catch (error) { state.metricsError = error.message || "Metrics could not be loaded."; }
+  try {
     state.intelligenceDigestUnavailable = false;
     state.intelligenceDigestError = null;
     try {
@@ -2581,9 +2577,6 @@ async function loadMetrics() {
     state.outreachReplyShadow = null;
     try { state.outreachReplyShadow = (await client.outreachReplyShadow()).observations; }
     catch { /* A disabled or older backend cannot be interpreted as zero. */ }
-    state.metricsLoadedAt = new Date().toISOString();
-  } catch (error) {
-    state.metricsError = error.message || "Metrics could not be loaded.";
   } finally {
     state.metricsLoading = false;
     render();
@@ -2602,8 +2595,7 @@ async function mutateConversation(work) {
 
 function applyOperations(id, changes) {
   if (currentConversation(id) && state.workspace?.workspace?.operations) Object.assign(state.workspace.workspace.operations, changes);
-  const row = state.queue.find(item => item.id === id);
-  if (row) Object.assign(row, changes);
+  for (const row of [state.queue.find(item => item.id === id), state.queuePage?.rows.find(item => item.id === id)]) if (row) Object.assign(row, changes);
 }
 
 async function updateWorkspaceStatus(event) {
@@ -2644,6 +2636,7 @@ async function deleteConversation() {
   await mutateConversation(async id => {
     await client.deleteConversation(id);
     state.queue = state.queue.filter(row => row.id !== id);
+    state.queuePage.rows = state.queuePage.rows.filter(row => row.id !== id);
     if (currentConversation(id)) {
       state.workspace = null;
       state.selectedConversationId = "";
@@ -2833,6 +2826,7 @@ async function analyseConversation() {
 async function decideApproval(approvalId, decision) {
   try {
     await client.decideApproval(approvalId, decision, "Decision recorded in AIMS UI");
+    void loadOperatorEvidence();
     toast(`Approval ${decision === "approve" ? "granted" : "rejected"}.`);
     await openConversation(state.selectedConversationId);
   } catch (error) { toast(error.message || "Approval decision could not be recorded.", "error"); }
@@ -2895,14 +2889,14 @@ async function openNotification(button) {
 function openCommands() {
   const dialog = document.getElementById("aims-commands");
   const input = dialog.querySelector("input");
-  dialog.querySelector("datalist").innerHTML = navItems.map(([, label]) => `<option>${escapeHtml(label)}</option>`).join("");
+  dialog.querySelector("datalist").innerHTML = [...navItems, ...inboxSubItems.slice(1)].map(([, label]) => `<option>${escapeHtml(label)}</option>`).join("");
   input.value = "";
   dialog.showModal();
   input.focus();
 }
 document.getElementById("aims-commands").addEventListener("submit", event => {
   const dialog = event.currentTarget;
-  const match = navItems.find(([, label]) => label.toLowerCase() === dialog.querySelector("input").value.trim().toLowerCase());
+  const match = [...navItems, ...inboxSubItems.slice(1)].find(([, label]) => label.toLowerCase() === dialog.querySelector("input").value.trim().toLowerCase());
   event.preventDefault();
   if (event.submitter?.value === "cancel") dialog.close();
   else if (match) { dialog.close(); navigate(match[0]); }
@@ -2969,3 +2963,4 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void pollCommsNotifications();
 });
 loadBootstrap();
+

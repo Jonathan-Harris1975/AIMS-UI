@@ -46,7 +46,7 @@ test("static console icons are supplied by the inert document template", async (
   const template = html.match(/<template id="console-icons">([\s\S]*?)<\/template>/);
   assert.ok(template);
   const names = [...template[1].matchAll(/<svg data-icon="([^"]+)"[^>]*aria-hidden="true"/g)].map(match => match[1]);
-  assert.equal(names.length, 22);
+  assert.equal(names.length, 23);
   assert.equal(new Set(names).size, names.length);
   for (const [, name] of app.matchAll(/\bicons\.(\w+)/g)) assert.ok(names.includes(name), "Missing icon: " + name);
   assert.match(app, /document\.querySelector\("#console-icons"\)\.content/);
@@ -102,3 +102,4 @@ test("console refresh preserves an existing draft turn but advances a fresh comp
     assert.equal(input.value, sameEntity ? text : "");
   }
 });
+

@@ -58,7 +58,7 @@ test("empty actual metrics are valid; absent or malformed schemas cannot masquer
   assert.equal(readCommsMetrics(older).autoSent, null);
 });
 
-async function analyticsHarness(client) {
+async function analyticsHarness(client, viewName = "intelligence") {
   const app = await readFile(new URL("../apps/console/app.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../apps/console/index.html", import.meta.url), "utf8");
   const templates = new Map([...html.matchAll(/<template id="([^"]+)">([\s\S]*?)<\/template>/g)].map((match) => [match[1], match[2]]));
@@ -78,7 +78,7 @@ async function analyticsHarness(client) {
     pageHeader: (title, subtitle, button) => `<h1>${title}</h1><p>${subtitle}</p>${button}`,
     summaryCard: (label, value, subtitle) => `<p>${label}: ${value} · ${subtitle}</p>`,
     channelLabel: titleCase,
-    render() { screen.html = context.analyticsView(); },
+    render() { screen.html = viewName === "analytics" ? context.analyticsView() : context.intelligenceView(); },
   };
   vm.createContext(context);
   const submit = app.slice(app.indexOf("async function checkIntelligenceCompetence("), app.indexOf("async function checkIntelligenceBreaker("));
@@ -89,7 +89,7 @@ async function analyticsHarness(client) {
 
 test("real analytics view renders AIMS data and shows loading, stale refresh and initial errors truthfully", async () => {
   let resolve;
-  const harness = await analyticsHarness({ metrics: () => new Promise((done) => { resolve = done; }) });
+  const harness = await analyticsHarness({ metrics: () => new Promise((done) => { resolve = done; }) }, "analytics");
   const pending = harness.context.loadMetrics();
   assert.match(harness.screen.html, /Loading metrics/);
   assert.doesNotMatch(harness.screen.html, /Conversation volume: 0/);
@@ -103,14 +103,14 @@ test("real analytics view renders AIMS data and shows loading, stale refresh and
   assert.match(harness.screen.html, /Newsletter confirmation/);
   assert.match(harness.screen.html, /Signup request counters are cumulative/);
   assert.match(harness.screen.html, /Stale/);
-  assert.match(harness.screen.html, /Unavailable/);
-  assert.doesNotMatch(harness.screen.html, /Median response|Failure rate/);
+  assert.match(harness.context.intelligenceView(), /Unavailable/);
+  assert.doesNotMatch(harness.screen.html, /Intelligence digest|Learning governance|Median response|Failure rate/);
   harness.context.client.metrics = async () => { throw new Error("Network unavailable"); };
   await harness.context.loadMetrics();
   assert.match(harness.screen.html, /role="alert"/);
   assert.match(harness.screen.html, /Previous results are shown/);
   assert.match(harness.screen.html, /Conversation volume: 8/);
-  const initial = await analyticsHarness(harness.context.client);
+  const initial = await analyticsHarness(harness.context.client, "analytics");
   await initial.context.loadMetrics();
   assert.match(initial.screen.html, /Refresh metrics to retry/);
   assert.doesNotMatch(initial.screen.html, /Conversation volume:/);
@@ -465,3 +465,4 @@ test("Outreach reply shadow is separate from outcomes and handles zero, disabled
   await harness.context.loadMetrics();
   assert.match(harness.screen.html,/No verified shadow metrics from AIMS/);
 });
+

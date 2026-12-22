@@ -715,3 +715,21 @@ input, textarea, select, button { max-width: 100%; }
 .age, .metric-grid strong { font-variant-numeric: tabular-nums; }
 [data-density="comfortable"] .queue-table td, [data-density="comfortable"] .queue-card { padding-block: 16px; }
 .settings-card summary { cursor:pointer; min-height:44px; }
+
+
+/* Operator workflow navigation and paged queue */
+.nav-group-heading { margin: 14px 12px 4px; font-size: var(--aims-type-xs); }
+.queue-page-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.queue-page-controls label { display: grid; flex: 1 1 200px; }
+.queue-page-controls input { min-height: 44px; width: 100%; }
+.queue-page-controls p { flex: 1 0 100%; }
+
+.settings-disclosure { grid-column: 1 / -1; padding: 8px; }
+.settings-disclosure > summary { cursor: pointer; min-height: 44px; }
+
+.outreach-panel[hidden] { display: none; }
+@media (max-width: 640px) {
+  .queue-page-controls > button { min-height: 44px; }
+  .reply-composer > div:last-child { flex-wrap: wrap; }
+  .reply-composer textarea { font-size: 16px; }
+}

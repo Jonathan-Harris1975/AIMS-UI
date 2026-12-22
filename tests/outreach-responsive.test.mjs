@@ -57,7 +57,7 @@ test("both campaign outboxes render truthful status, and missing evidence is not
     state: { outreach: { bookStatus: { data: { mode: "assessment", dispatchEnabled: false } },
       bookOverview: { data: overview } } }, shell: (html) => html, pageHeader: () => "",
     escapeHtml: (value) => String(value), formatDateTime: String, emptyState: (title) => title,
-    staticMarkup: (id, ...values) => index.split(`<template id="${id}">`)[1].split("</template>")[0].replace(/data-slot-(\d+)=""/g, (_, n) => values[Number(n)] ?? ""),
+    staticMarkup: (id, ...values) => index.split(`<template id="${id}">`)[1].split("</template>")[0].replace(/data-slot-(\d+)=""|\{\{(\d+)\}\}/g, (_, attr, n) => values[Number(attr ?? n)] ?? ""),
   });
   const html = render({ guestArticleControlled: { recent: [{ id: "guest-one", status: "unknown" }] },
     outbox: { recent: [{ id: "book-one", status: "accepted", attempt_count: 1, max_attempts: 3 }] } });
@@ -90,3 +90,4 @@ test("operator reconciliation cannot manually claim delivery, bounce or failure"
   assert.equal(recorded.id, "outbox-1");
   assert.equal(recorded.outcome, "unknown");
 });
+

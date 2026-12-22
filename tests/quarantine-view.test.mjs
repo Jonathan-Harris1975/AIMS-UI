@@ -5,12 +5,14 @@ import { runInNewContext } from 'node:vm';
 import { escapeHtml } from '../packages/shared/format.js';
 
 const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8');
+const index = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8');
+const document = { getElementById: id => ({ innerHTML: index.split(`<template id="${id}">`)[1].split('</template>')[0] }) };
 const signalHelpers = app.slice(app.indexOf('function signalLamp('), app.indexOf('function emptyState('));
 const views = app.slice(app.indexOf('function quarantineSummary('), app.indexOf('\nfunction analyticsView('));
 function renderItem(item, { allowed = true, busy = false } = {}) {
   return runInNewContext(`${signalHelpers}\n${views}\nquarantineView()`, {
     state: { bootstrap: {}, quarantine: [item], quarantineStatus: 'active', quarantineBusy: new Set(busy ? [item.id] : []) },
-    shell: (value) => value, pageHeader: () => '', escapeHtml, titleCase: String, formatDateTime: String,
+    document, shell: (value) => value, pageHeader: () => '', escapeHtml, titleCase: String, formatDateTime: String,
     roleAllows: () => allowed, emptyState: () => '',
   });
 }
@@ -55,3 +57,4 @@ test('superseded filter responses cannot overwrite the latest records or navigat
   assert.equal(state.view, 'inbox');
   assert.equal(state.quarantine[0].id, 'refreshed');
 });
+
