@@ -5,7 +5,9 @@ const app = await readFile(new URL('../apps/console/app.js', import.meta.url), '
 function deferred() { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; }
 function harness(state, client, window = { scrollY: 0 }) {
   client.intelligenceDecisions ||= async () => ({ enabled: false, decisions: [] });
-  const code = app.slice(app.indexOf('let conversationRequest = 0;'), app.indexOf('async function submitContactEdit')) +
+  state.queuePage ||= { loading: false };
+  const code = 'let queuePageSequence = 0; let queueSearchTimer;\n' +
+    app.slice(app.indexOf('let conversationRequest = 0;'), app.indexOf('async function submitContactEdit')) +
     app.slice(app.indexOf('async function loadManualMail()'), app.indexOf('async function selectManualMailbox'));
   const body = 'let queueReturn = null;\n' + code +
     '\nreturn { openConversation, openContact, loadManualMail, getQueueReturn: () => queueReturn };';
@@ -56,3 +58,4 @@ test('workspace refresh preserves original inbox position and filters', async ()
   await ui.openConversation('a');
   assert.deepEqual(ui.getQueueReturn(), { view: 'inbox', filters: { search: 'example' }, scroll: 420, id: 'a' });
 });
+
