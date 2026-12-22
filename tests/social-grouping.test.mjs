@@ -25,7 +25,8 @@ test("embedded and sidebar navigation expose specialist social queues beneath Un
   const app = await readFile(new URL("../apps/console/app.js", import.meta.url), "utf8");
   const styles = await readFile(new URL("../apps/console/styles.css", import.meta.url), "utf8");
 
-  assert.match(app, /class="nav-submenu" aria-label="Unified inbox sections"/);
+  const html = await readFile(new URL("../apps/console/index.html", import.meta.url), "utf8");
+  assert.match(html, /class="nav-submenu" aria-label="Unified inbox sections"/);
   assert.match(app, /class="embedded-inbox-subnav" aria-label="Unified inbox sections"/);
   assert.match(app, /inboxSubItems\.slice\(1\)/);
   assert.match(app, /inboxSubItems\.map/);
@@ -49,3 +50,4 @@ test("Admin and Newsletter inboxes remain outside the AIMS-UI automation surface
   assert.match(app, /else if \(conversation\.channel === "email"\)/);
   assert.match(app, /client\.sendEmail\(id/);
 });
+

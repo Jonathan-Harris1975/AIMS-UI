@@ -5,7 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 export async function minifyJavaScript(source) {
   const result = await terserMinify(source, {
     module: true,
-    compress: true,
+    compress: { passes: 3 },
     mangle: true,
     format: { comments: false },
   });
@@ -14,7 +14,7 @@ export async function minifyJavaScript(source) {
 }
 
 export function minifyCss(source) {
-  const result = new CleanCSS({ level: 1 }).minify(source);
+  const result = new CleanCSS({ level: 2 }).minify(source);
   if (result.errors.length) {
     throw new Error(`CSS minification failed: ${result.errors.join("; ")}`);
   }
@@ -29,3 +29,4 @@ export async function minifyProductionAssets({ javascriptFiles, cssFiles }) {
     await writeFile(file, minifyCss(await readFile(file, "utf8")));
   }
 }
+

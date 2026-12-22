@@ -369,22 +369,20 @@ function shell(content) {
     displayDensity,
     state.sidebarOpen ? 'role="dialog" aria-modal="true"' : "",
     staticMarkup("shell-brand", icons.close),
-    navItems.map(([key, label, icon]) => (navGroupHeaders[key] ? `<p class="nav-group-heading">${navGroupHeaders[key]}</p>` : "") + (key === "inbox" ? `
-<div class="nav-group ${isInboxFamilyView() ? "open" : ""}">
-<button class="nav-item ${isInboxFamilyView() ? "active" : ""}" data-view="inbox"
-                aria-expanded="${isInboxFamilyView() ? "true" : "false"}"
-                ${state.view === "inbox" ? 'aria-current="page"' : ""}>
-                ${icon}<span>${escapeHtml(label)}</span><span class="nav-group-chevron">${icons.chevronDown}</span>
-</button>
-<div class="nav-submenu" aria-label="Unified inbox sections">
-                ${inboxSubItems.slice(1).map(([subKey, subLabel, subIcon]) => `
+    navItems.map(([key, label, icon]) => (navGroupHeaders[key] ? staticMarkup("nav-group-heading",
+      navGroupHeaders[key]) : "") + (key === "inbox" ? staticMarkup("sidebar-navigation",
+      isInboxFamilyView() ? "open" : "",
+      isInboxFamilyView() ? "active" : "",
+      isInboxFamilyView() ? "true" : "false",
+      state.view === "inbox" ? 'aria-current="page"' : "",
+      icon,
+      escapeHtml(label),
+      icons.chevronDown,
+      inboxSubItems.slice(1).map(([subKey, subLabel, subIcon]) => `
 <button class="nav-subitem ${activeInboxSubView() === subKey ? "active" : ""}" data-view="${subKey}" ${activeInboxSubView() === subKey ? 'aria-current="page"' : ""}>
                     ${subIcon}<span>${escapeHtml(subLabel)}</span>
 </button>
-                `).join("")}
-</div>
-</div>
-          ` : `
+                `).join("")) : `
 <button class="nav-item ${state.view === key ? "active" : ""}" data-view="${key}" ${state.view === key ? 'aria-current="page"' : ""}>
               ${icon}<span>${escapeHtml(label)}</span>
               ${key === "approvals" && state.approvals?.total ? `<b>${state.approvals.total}</b>` : ""}
@@ -400,10 +398,8 @@ function shell(content) {
           escapeHtml(identity.actor || "Unknown"),
           escapeHtml(titleCase(identity.role || "read_only"))),
     state.sidebarOpen ? "inert" : "",
-    config.embedded ? `
-<nav class="embedded-nav" aria-label="Communications sections">
-<div class="embedded-nav-scroll">
-            ${navItems.map(([key, label, icon]) => `
+    config.embedded ? staticMarkup("embedded-navigation",
+      navItems.map(([key, label, icon]) => `
 <button
                 class="embedded-nav-item ${key === "inbox" ? (isInboxFamilyView() ? "active" : "") : (state.view === key ? "active" : "")}"
                 data-view="${key}" aria-label="${escapeHtml(label)}"
@@ -411,13 +407,12 @@ function shell(content) {
                 ${icon}<span>${escapeHtml(label)}</span>
                 ${key === "approvals" && state.approvals?.total ? `<b>${state.approvals.total}</b>` : ""}
 </button>
-            `).join("")}
-</div>
-<button class="embedded-notification-button" data-action="toggle-notifications" aria-label="Notifications" aria-expanded="${state.notificationOpen}" aria-controls="notification-panel">
-            ${icons.bell}<span ${unread ? "" : "hidden"}>${unread || ""}</span>
-</button>
-</nav>
-        ${isInboxFamilyView() ? `
+            `).join(""),
+      state.notificationOpen,
+      icons.bell,
+      unread ? "" : "hidden",
+      unread || "",
+      isInboxFamilyView() ? `
 <nav class="embedded-inbox-subnav" aria-label="Unified inbox sections">
 <div class="embedded-inbox-subnav-scroll">
               ${inboxSubItems.map(([subKey, subLabel, subIcon]) => `
@@ -428,8 +423,7 @@ function shell(content) {
               `).join("")}
 </div>
 </nav>
-        ` : ""}
-        ` : `
+        ` : "") : `
 ${staticMarkup("console-topbar", state.sidebarOpen, icons.menu, escapeHtml(config.productName),
       escapeHtml(titleCase(state.view)), staticMarkup("shell-search", icons.search, escapeHtml(state.search)),
       state.notificationOpen, icons.bell, unread ? "" : "hidden", unread || "")}
@@ -512,30 +506,32 @@ function themedSelect({
   const selectId = id ? ` id="${escapeHtml(id)}"` : "";
   const selectName = name ? ` name="${escapeHtml(name)}"` : "";
   const filterAttr = dataFilter ? ` data-filter="${escapeHtml(dataFilter)}"` : "";
-  return `<div class="themed-select ${escapeHtml(className)} ${disabled ? "disabled" : ""}" data-themed-select>
-    <select class="themed-select-proxy"${selectId}${selectName}${filterAttr} aria-label="${escapeHtml(ariaLabel)}" ${disabled ? "disabled" : ""} tabindex="-1">
-      ${options.map((option) => `<option value="${escapeHtml(option.value)}" ${String(option.value) === String(value) ? "selected" : ""}>${escapeHtml(option.label)}</option>`).join("")}
-    </select>
-    <button class="themed-select-trigger" type="button" data-themed-select-trigger aria-haspopup="listbox"
-      aria-expanded="false" ${disabled ? "disabled" : ""}>
-      <span>${escapeHtml(label)}</span><b aria-hidden="true">${icons.chevronDown}</b>
-    </button>
-    <div class="themed-select-menu" role="listbox" aria-label="${escapeHtml(ariaLabel)}">
-      ${options.map((option) => `<button type="button"
+  return staticMarkup("themed-select-layout",
+      escapeHtml(className),
+      disabled ? "disabled" : "",
+      selectId,
+      selectName,
+      filterAttr,
+      escapeHtml(ariaLabel),
+      disabled ? "disabled" : "",
+      options.map((option) => `<option value="${escapeHtml(option.value)}" ${String(option.value) === String(value) ? "selected" : ""}>${escapeHtml(option.label)}</option>`).join(""),
+      disabled ? "disabled" : "",
+      escapeHtml(label),
+      icons.chevronDown,
+      escapeHtml(ariaLabel),
+      options.map((option) => `<button type="button"
         class="themed-select-option ${String(option.value) === String(value) ? "selected" : ""}"
         data-themed-select-value="${escapeHtml(option.value)}" role="option"
-        aria-selected="${String(option.value) === String(value)}">${escapeHtml(option.label)}</button>`).join("")}
-    </div>
-  </div>`;
+        aria-selected="${String(option.value) === String(value)}">${escapeHtml(option.label)}</button>`).join(""));
 }
 
 function filterBar(compact = false, allowedChannels = null) {
   const optionSet = (values, blank) => [{ value: "", label: blank }, ...values.map((value) => ({ value, label: titleCase(value) }))];
-  return `
-    <details class="filter-disclosure" ${state.filterDisclosureOpen ? "open" : ""}>
-      <summary>Filters${Object.values(state.filters).filter(Boolean).length ? ` (${Object.values(state.filters).filter(Boolean).length})` : ""}</summary>
-      <div class="filter-bar ${compact ? "compact" : ""}">
-      ${themedSelect({
+  return staticMarkup("queue-filter-layout",
+      state.filterDisclosureOpen ? "open" : "",
+      Object.values(state.filters).filter(Boolean).length ? ` (${Object.values(state.filters).filter(Boolean).length})` : "",
+      compact ? "compact" : "",
+      themedSelect({
         value: state.filters.status,
         dataFilter: "status",
         ariaLabel: "Filter by status",
@@ -543,8 +539,8 @@ function filterBar(compact = false, allowedChannels = null) {
           ["open", "pending", "snoozed", "resolved", "blocked", "quarantined", "archived", "escalated"],
           "All statuses",
         ),
-      })}
-      ${themedSelect({
+      }),
+      themedSelect({
         value: state.filters.channel,
         dataFilter: "channel",
         ariaLabel: "Filter by channel",
@@ -552,13 +548,9 @@ function filterBar(compact = false, allowedChannels = null) {
           allowedChannels || ["chat", "email", "instagram", "facebook", "youtube", "form"],
           "All channels",
         ),
-      })}
-      ${themedSelect({ value: state.filters.priority, dataFilter: "priority", ariaLabel: "Filter by priority", options: optionSet(["critical", "high", "medium", "normal", "low"], "All priorities") })}
-      <label class="check-filter"><input type="checkbox" data-filter="overdue" ${state.filters.overdue ? "checked" : ""}><span>Overdue only</span></label>
-      <button class="text-button" data-action="clear-filters">Clear filters</button>
-      </div>
-    </details>
-  `;
+      }),
+      themedSelect({ value: state.filters.priority, dataFilter: "priority", ariaLabel: "Filter by priority", options: optionSet(["critical", "high", "medium", "normal", "low"], "All priorities") }),
+      state.filters.overdue ? "checked" : "");
 }
 
 function quickFilterBar() {
@@ -650,33 +642,28 @@ function dashboardView() {
   const socialPoll = state.socialStatus?.monitoring;
   const emailAccount = Object.values(state.emailStatus?.accounts || {})[0] || {};
   const chat = state.chatStatus;
-  return shell(`
-    ${pageHeader(
+  return shell(staticMarkup("overview-layout",
+      pageHeader(
       "Overview",
       "Review exceptions and automated activity.",
       `<button class="button secondary" data-action="refresh">Refresh data</button>
 <button class="button primary" data-view="inbox">Open inbox</button>`,
-    )}
-${staticMarkup("dashboard-health",
+    ),
+      staticMarkup("dashboard-health",
       state.monitoringUnavailable || state.error ? "Incomplete snapshot" : "Configuration snapshot",
       signalLamp(state.monitoringUnavailable || state.error ? "amber" : "neutral"),
       state.monitoringUnavailable ? "Some monitoring is unavailable · " : "",
       !socialPoll ? "Unknown" : socialPoll.pollWorkerEnabled ? "Enabled" : "Off",
       !state.emailStatus ? "Unknown" : emailAccount.workerRunning ? "Polling" : emailAccount.workerStarted ? "Scheduled" : "Off",
-      !chat ? "Unknown" : chat.enabled ? "Enabled" : "Off")}
-    ${summaryCards()}
-<div class="dashboard-grid">
-${staticMarkup("dashboard-attention", urgent.length ? queueTable(urgent, 5, true) : state.error ? emptyState(
+      !chat ? "Unknown" : chat.enabled ? "Enabled" : "Off"),
+      summaryCards(),
+      staticMarkup("dashboard-attention", urgent.length ? queueTable(urgent, 5, true) : state.error ? emptyState(
           "Attention status unavailable",
           "Refresh failed. Current exceptions are unknown.",
         ) : emptyState(
           "No conversations need attention",
           "No exceptions in the loaded queue.",
-        ))}
-<section class="panel"><header class="panel-header"><div><strong>Performance</strong><span>Reporting-window metrics</span></div>
-<button class="text-button" data-view="analytics">Open Analytics</button></header></section>
-</div>
-  `);
+        ))));
 }
 
 let queuePageSequence = 0;
@@ -712,15 +699,13 @@ async function loadQueuePage(append = false) {
 }
 function queueControls() {
   const page = state.queuePage;
-  return `<div class="queue-page-controls">
-    <label>Search conversations <input id="queue-search" type="search" maxlength="200" value="${escapeHtml(state.search)}" placeholder="Contact, subject or channel"></label>
-    <button type="button" class="button secondary compact" data-action="save-filter">Save filter for session</button>
-    ${state.savedFilter ? '<button type="button" class="button secondary compact" data-action="restore-filter">Restore saved filter</button>' : ""}
-    <p role="status">${page.loading ? "Loading queue…" : page.error ? "Queue results unavailable or incomplete."
+  return staticMarkup("queue-page-controls",
+      escapeHtml(state.search),
+      state.savedFilter ? '<button type="button" class="button secondary compact" data-action="restore-filter">Restore saved filter</button>' : "",
+      page.loading ? "Loading queue…" : page.error ? "Queue results unavailable or incomplete."
       : page.loaded ? `${page.rows.length} loaded · ${page.cursor ? "More results available" : "End of results"}
-        · observed ${escapeHtml(formatDateTime(page.observedAt))}` : "Queue not loaded"}</p>
-    ${page.error ? `<p role="alert">${escapeHtml(page.error)} <button type="button" class="button secondary compact" data-action="refresh-queue">Retry from first page</button></p>` : ""}
-  </div>`;
+        · observed ${escapeHtml(formatDateTime(page.observedAt))}` : "Queue not loaded",
+      page.error ? `<p role="alert">${escapeHtml(page.error)} <button type="button" class="button secondary compact" data-action="refresh-queue">Retry from first page</button></p>` : "");
 }
 function pagedQueue(rows) {
   const page = state.queuePage;
@@ -730,23 +715,18 @@ function pagedQueue(rows) {
 }
 
 function inboxView() {
-  return shell(`
-    ${pageHeader(
+  return shell(staticMarkup("inbox-layout",
+      pageHeader(
       "Unified inbox",
       "Review communications exceptions.",
       `<button class="button secondary" data-action="refresh-queue">Refresh queue</button>`,
-    )}
-    <section class="panel inbox-panel">
-      <header class="panel-header stacked">
-        <div>
-          <strong>${state.queuePage.loaded ? queueRows().length + " loaded conversations" : "Conversations"}</strong>
-          <span>Server-filtered live queue</span>
-        </div>
-        ${queueControls()}${quickFilterBar()}${filterBar()}${document.getElementById("comms-indicator-key").innerHTML}
-      </header>
-      ${pagedQueue(queueRows())}
-    </section>
-  `);
+    ),
+      state.queuePage.loaded ? queueRows().length + " loaded conversations" : "Conversations",
+      queueControls(),
+      quickFilterBar(),
+      filterBar(),
+      document.getElementById("comms-indicator-key").innerHTML,
+      pagedQueue(queueRows())));
 }
 
 function socialPlatformSummary(rows) {
@@ -767,22 +747,18 @@ function socialGroupView(type) {
   const copy = isDm
     ? "Private Facebook and Instagram conversations grouped in one operator queue."
     : "Facebook, Instagram and YouTube comments grouped separately from private messages.";
-  return shell(`
-    ${pageHeader(title, copy, `<button class="button secondary" data-action="refresh-queue">Refresh ${isDm ? "DMs" : "comments"}</button>`)}
-    <section class="panel inbox-panel social-group-panel">
-      <header class="panel-header stacked">
-        <div>
-          <strong>${state.queuePage.loaded ? rows.length + " loaded " : ""}${isDm ? "DM conversations" : "comment threads"}</strong>
-          <span>${isDm
+  return shell(staticMarkup("social-queue-layout",
+      pageHeader(title, copy, `<button class="button secondary" data-action="refresh-queue">Refresh ${isDm ? "DMs" : "comments"}</button>`),
+      state.queuePage.loaded ? rows.length + " loaded " : "",
+      isDm ? "DM conversations" : "comment threads",
+      isDm
             ? "YouTube does not expose a private DM lane here."
-            : "Public interaction work stays out of the private-message queue."}</span>
-          ${state.queuePage.loaded ? socialPlatformSummary(rows) : ""}
-        </div>
-        ${queueControls()}${quickFilterBar()}${filterBar(false, allowedChannels)}
-      </header>
-      ${pagedQueue(rows)}
-    </section>
-  `);
+            : "Public interaction work stays out of the private-message queue.",
+      state.queuePage.loaded ? socialPlatformSummary(rows) : "",
+      queueControls(),
+      quickFilterBar(),
+      filterBar(false, allowedChannels),
+      pagedQueue(rows)));
 }
 
 function dmsView() { return socialGroupView("dm"); }
@@ -817,14 +793,16 @@ function approvalsView() {
       : !evidence ? '<p role="status">Checking pending approvals…</p>'
       : `<p role="status">${evidence.approvals.length} of ${evidence.total} pending records · ${escapeHtml(formatDateTime(evidence.observedAt))}</p>
       ${evidence.total > evidence.approvals.length ? '<p>Showing the oldest 200; refresh after reviewing records.</p>' : ""}
-      <div class="cards-list">${evidence.approvals.length ? evidence.approvals.map(item => `<article class="approval-card">
-        <div class="approval-icon">${icons.approval}</div>
-        <div class="approval-copy"><span class="risk-label">${escapeHtml(titleCase(item.risk_level || "unknown"))} risk</span>
-          <h3>${escapeHtml(item.subject || "Conversation")}</h3>
-          <p>${escapeHtml(titleCase(item.action_type))} · ${escapeHtml(titleCase(item.target_type))}</p>
-          <small>${escapeHtml(item.display_name || "Unknown contact")} · Requested ${escapeHtml(formatDateTime(item.requested_at))}
-          · Expires ${escapeHtml(item.expires_at ? formatDateTime(item.expires_at) : "No expiry")}</small></div>
-        <div class="approval-actions"><button class="button secondary" data-conversation-id="${escapeHtml(item.conversation_id)}">Review context</button></div></article>`).join("")
+      <div class="cards-list">${evidence.approvals.length ? evidence.approvals.map(item => staticMarkup("operator-approval-card",
+      icons.approval,
+      escapeHtml(titleCase(item.risk_level || "unknown")),
+      escapeHtml(item.subject || "Conversation"),
+      escapeHtml(titleCase(item.action_type)),
+      escapeHtml(titleCase(item.target_type)),
+      escapeHtml(item.display_name || "Unknown contact"),
+      escapeHtml(formatDateTime(item.requested_at)),
+      escapeHtml(item.expires_at ? formatDateTime(item.expires_at) : "No expiry"),
+      escapeHtml(item.conversation_id))).join("")
         : emptyState("No pending approvals", "No unexpired pending records at the time of observation.")}</div>`}
   `);
 }
@@ -851,22 +829,15 @@ function contactsView() {
     ${editor}
     <section class="panel contacts-panel">
       <div class="contact-grid">
-        ${contacts.map((row) => `<article class="contact-card">
-          <div class="avatar large">${escapeHtml((row.display_name || "U").charAt(0))}</div>
-          <div>
-            <strong>${escapeHtml(row.display_name || "Unknown contact")}</strong>
-            <span>${escapeHtml(row.primary_email || `${channelLabel(row.channel)} identity`)}</span>
-            <small>
-              ${escapeHtml(channelLabel(row.channel))} · ${escapeHtml(titleCase(row.intent || "unclassified"))}
-            </small>
-          </div>
-          <div class="contact-card-actions">
-            <button class="button secondary compact" type="button"
-              data-contact-id="${escapeHtml(row.contact_id)}">Manage</button>
-            <button class="icon-button" type="button" data-conversation-id="${escapeHtml(row.id)}"
-              aria-label="Open latest conversation">${icons.arrow}</button>
-          </div>
-        </article>`).join("") || emptyState("No contacts", "Contacts will appear after the first accepted conversation.")}
+        ${contacts.map((row) => staticMarkup("contact-card",
+      escapeHtml((row.display_name || "U").charAt(0)),
+      escapeHtml(row.display_name || "Unknown contact"),
+      escapeHtml(row.primary_email || `${channelLabel(row.channel)} identity`),
+      escapeHtml(channelLabel(row.channel)),
+      escapeHtml(titleCase(row.intent || "unclassified")),
+      escapeHtml(row.contact_id),
+      escapeHtml(row.id),
+      icons.arrow)).join("") || emptyState("No contacts", "Contacts will appear after the first accepted conversation.")}
       </div>
     </section>
   `);
@@ -895,45 +866,36 @@ function quarantineSummary(item) {
 
 function quarantineView() {
   const authorised = roleAllows(state.bootstrap?.identity?.role, "quarantine");
-  return shell(`
-    ${pageHeader("Quarantine", "Review failures, retry eligible actions, or close obsolete items with a recorded reason.",
+  return shell(staticMarkup("quarantine-layout",
+      pageHeader("Quarantine", "Review failures, retry eligible actions, or close obsolete items with a recorded reason.",
       `<button class="button secondary" data-action="load-quarantine">Refresh</button>
-       ${authorised ? `<button class="button secondary" data-action="tidy-quarantine" ${state.quarantineBusy.has("tidy") ? "disabled" : ""}>Review and tidy</button>` : ""}`)}
-    <section class="panel">
-      <div class="quarantine-filters">
-        <button class="button ${state.quarantineStatus === "active" ? "primary" : "secondary"}" data-quarantine-status="active">Active</button>
-        <button class="button ${state.quarantineStatus === "history" ? "primary" : "secondary"}" data-quarantine-status="history">History</button>
-        <small>Up to 500 records; history follows retention.</small>
-      </div>
-      ${state.quarantineLoading ? '<p role="status" aria-busy="true">Loading quarantine…</p>'
+       ${authorised ? `<button class="button secondary" data-action="tidy-quarantine" ${state.quarantineBusy.has("tidy") ? "disabled" : ""}>Review and tidy</button>` : ""}`),
+      state.quarantineStatus === "active" ? "primary" : "secondary",
+      state.quarantineStatus === "history" ? "primary" : "secondary",
+      state.quarantineLoading ? '<p role="status" aria-busy="true">Loading quarantine…</p>'
         : state.quarantineError ? `<p role="alert">${escapeHtml(state.quarantineError)} Current quarantine status is unknown.</p>`
         : state.quarantine.length ? `<div class="quarantine-list">
         ${state.quarantine.map((item) => {
           const busy = state.quarantineBusy.has(item.id);
           const active = ["quarantined", "replay_pending"].includes(item.status);
-          return `<article>
-          <div>
-            ${statusPill(item.status, `Quarantine status: ${titleCase(item.status || "unknown")}`)}
-            <span class="channel-label">${escapeHtml(titleCase(item.failure_class || "unknown"))}</span>
-            <h3>${escapeHtml(item.action_type || item.source_type)}</h3>
-            <p>${escapeHtml(quarantineSummary(item))}</p>
-            <small>${escapeHtml(formatDateTime(item.created_at))} · ${Number(item.attempts || 0)} attempts · ${escapeHtml(titleCase(item.action_status || item.status))}</small>
-            ${active && item.replayBlockReason ? `<p>${escapeHtml(item.replayBlockReason)}</p>` : ""}
-            <details><summary>Technical details</summary><pre>${escapeHtml(item.error_message || "")}</pre></details>
-            ${!active && item.metadata?.resolutionReason ? `<p>${escapeHtml(item.metadata.resolutionReason)}</p>` : ""}
-          </div>
-          <div>
-            ${item.conversation_id ? `<button class="button secondary" data-conversation-id="${escapeHtml(item.conversation_id)}">Context</button>` : ""}
-            ${authorised && active ? `
+          return staticMarkup("quarantine-card",
+      statusPill(item.status, `Quarantine status: ${titleCase(item.status || "unknown")}`),
+      escapeHtml(titleCase(item.failure_class || "unknown")),
+      escapeHtml(item.action_type || item.source_type),
+      escapeHtml(quarantineSummary(item)),
+      escapeHtml(formatDateTime(item.created_at)),
+      Number(item.attempts || 0),
+      escapeHtml(titleCase(item.action_status || item.status)),
+      active && item.replayBlockReason ? `<p>${escapeHtml(item.replayBlockReason)}</p>` : "",
+      escapeHtml(item.error_message || ""),
+      !active && item.metadata?.resolutionReason ? `<p>${escapeHtml(item.metadata.resolutionReason)}</p>` : "",
+      item.conversation_id ? `<button class="button secondary" data-conversation-id="${escapeHtml(item.conversation_id)}">Context</button>` : "",
+      authorised && active ? `
               <button class="button primary" data-replay-id="${escapeHtml(item.id)}" ${busy || item.replayAllowed !== true ? "disabled" : ""}>Retry action</button>
               <button class="button secondary" data-resolve-quarantine-id="${escapeHtml(item.id)}" ${busy || item.canResolve !== true ? "disabled" : ""}>Resolve</button>
-              <button class="button secondary" data-dismiss-quarantine-id="${escapeHtml(item.id)}" ${busy || item.canResolve !== true ? "disabled" : ""}>Dismiss</button>` : ""}
-          </div>
-        </article>`;
+              <button class="button secondary" data-dismiss-quarantine-id="${escapeHtml(item.id)}" ${busy || item.canResolve !== true ? "disabled" : ""}>Dismiss</button>` : "");
         }).join("")}
-      </div>` : emptyState(state.quarantineStatus === "history" ? "No history" : "Quarantine is clear", "No matching classified failures.")}
-    </section>
-  `);
+      </div>` : emptyState(state.quarantineStatus === "history" ? "No history" : "Quarantine is clear", "No matching classified failures.")));
 }
 
 function intelligenceBreakerPanel() {
@@ -1245,23 +1207,21 @@ function manualMailView() {
     <span>${escapeHtml(item.subject || "(No subject)")}</span>
     <time>${escapeHtml(formatRelativeTime(item.receivedAt))}</time>
   </button>`).join("");
-  return shell(`
-    ${pageHeader(
+  return shell(staticMarkup("manual-mail-layout",
+      pageHeader(
       "Mail",
       "Read and send manual email. These mailboxes remain outside AIMS automation.",
       `<button class="button primary" data-action="compose-mail" ${account?.enabled ? "" : "disabled"}>Compose</button>`,
-    )}
-    ${staticMarkup("manual-mail-toolbar",
+    ),
+      staticMarkup("manual-mail-toolbar",
           accountButtons || '<span class="muted">No manual mailboxes are configured.</span>',
           folderOptions,
-          account?.enabled ? "" : "disabled")}
-    <section class="manual-mail-layout">
-      <div class="panel manual-mail-list">
-        <header><strong>${escapeHtml(account?.address || "Mailbox")}</strong><span>${mail.messages.length} recent</span></header>
-        ${mail.loading ? '<div class="loading-state" aria-busy="true">Loading mail…</div>'
-          : (rows || emptyState("No recent mail", "This mailbox has no recent messages."))}
-      </div>
-      <div class="panel manual-mail-reader">${selected ? `
+          account?.enabled ? "" : "disabled"),
+      escapeHtml(account?.address || "Mailbox"),
+      mail.messages.length,
+      mail.loading ? '<div class="loading-state" aria-busy="true">Loading mail…</div>'
+          : (rows || emptyState("No recent mail", "This mailbox has no recent messages.")),
+      selected ? `
         ${staticMarkup("mail-reader",
           escapeHtml(selected.subject || "(No subject)"),
           escapeHtml(selected.from?.name || selected.from?.address || "Unknown sender"),
@@ -1269,10 +1229,8 @@ function manualMailView() {
           escapeHtml(formatDateTime(selected.receivedAt)),
           moveOptions,
           escapeHtml(selected.text || "(No plain-text content)"))}
-      ` : emptyState("Select a message", "Choose an email to read it here.")}</div>
-    </section>
-    ${staticMarkup("mail-compose", escapeHtml(account?.address || ""), icons.close)}
-  `);
+      ` : emptyState("Select a message", "Choose an email to read it here."),
+      staticMarkup("mail-compose", escapeHtml(account?.address || ""), icons.close)));
 }
 
 function settingsView() {
@@ -1307,44 +1265,35 @@ function settingsView() {
     }).join(""),
     canManageSocial ? staticMarkup("settings-social-actions", state.socialBusy ? "disabled aria-busy=\"true\"" : "")
       + (state.socialBusy ? '<p class="async-status" role="status" aria-live="polite">Updating social provider status…</p>' : "") : "");
-  return shell(`
-    ${pageHeader(
+  return shell(staticMarkup("settings-layout",
+      pageHeader(
       "Settings",
       "Identity and channels.",
       `<button class="button secondary" data-action="load-social-status">Refresh</button>`,
-    )}
-<div class="settings-grid">
-<details class="settings-disclosure"><summary>Connection and identity</summary>
-${staticMarkup("settings-connection",
+    ),
+      staticMarkup("settings-connection",
           escapeHtml(config.apiBaseUrl),
-          escapeHtml(state.bootstrap?.apiVersion || "Unknown"))}
-${staticMarkup("settings-identity",
+          escapeHtml(state.bootstrap?.apiVersion || "Unknown")),
+      staticMarkup("settings-identity",
           escapeHtml(identity.actor || "Unknown"),
           escapeHtml(titleCase(identity.role || "read_only")),
-          escapeHtml(identity.strategy || "Unknown"))}
-</details>
-<details class="settings-disclosure"><summary>Display and notifications</summary>
-${staticMarkup("settings-display", displayDensity === "comfortable" ? "checked" : "")}
-${document.getElementById("audio-settings").innerHTML}
-</details>
-${staticMarkup("settings-email",
+          escapeHtml(identity.strategy || "Unknown")),
+      staticMarkup("settings-display", displayDensity === "comfortable" ? "checked" : ""),
+      document.getElementById("audio-settings").innerHTML,
+      staticMarkup("settings-email",
           !emailLoaded ? "Unknown" : email.enabled ? "Enabled" : "Disabled",
           escapeHtml(!emailLoaded ? "Unknown" : emailAccount.address || "Not configured"),
           !emailLoaded ? "Unknown" : emailAccount.workerRunning ? "Polling" : emailAccount.workerStarted ? "Scheduled" : "Off",
           escapeHtml(!emailLoaded ? "Unknown" : emailPollState.lastSuccessAt ? formatDateTime(emailPollState.lastSuccessAt) : "None"),
           !chatLoaded ? "Unknown" : chat.enabled ? `Enabled · ${escapeHtml(chat.transport || "unknown")}` : "Disabled",
           !chatLoaded ? "Unknown" : chat.aiWorkflowEnabled ? "Enabled" : "Disabled",
-          emailPollActions)}
-${socialSetup}
-<details class="settings-disclosure"><summary>Technical information</summary>
-${staticMarkup("settings-responsive",
+          emailPollActions),
+      socialSetup,
+      staticMarkup("settings-responsive",
           escapeHtml(state.bootstrap?.responsiveContract?.minimumWidth || 320),
           escapeHtml(state.bootstrap?.responsiveContract?.pagination || "cursor"),
-          escapeHtml((state.bootstrap?.responsiveContract?.actions || []).join(", ")))}
-${document.getElementById("security-boundary").innerHTML}
-</details>
-</div>
-  `);
+          escapeHtml((state.bootstrap?.responsiveContract?.actions || []).join(", "))),
+      document.getElementById("security-boundary").innerHTML));
 }
 
 function workspaceView() {
@@ -1410,30 +1359,22 @@ function workspaceView() {
     .slice(0, 3)
     .map((reason) => titleCase(String(reason).replaceAll(":", " ").replaceAll("_", " ")))
     .join(" · ") || "Safe grounded response";
-  return shell(`
-    <section class="workspace-header">
-      <button class="back-button" data-view="${workspaceInboxView()}">‹ <span>${workspaceInboxView() === "dms" ? "DMs" : workspaceInboxView() === "comments" ? "Comments" : "Inbox"}</span></button>
-      <div>
-        <nav class="workspace-breadcrumb" aria-label="Breadcrumb">
-          <button type="button" data-view="inbox">Unified inbox</button><span>/</span>
-          ${workspaceInboxView() !== "inbox"
+  return shell(staticMarkup("workspace-layout",
+      workspaceInboxView(),
+      workspaceInboxView() === "dms" ? "DMs" : workspaceInboxView() === "comments" ? "Comments" : "Inbox",
+      workspaceInboxView() !== "inbox"
             ? `<button type="button" data-view="${workspaceInboxView()}">
                 ${workspaceInboxView() === "dms" ? "DMs" : "Comments"}
               </button><span>/</span>`
-            : ""}
-          <strong>${escapeHtml(conversation.subject || "Conversation")}</strong>
-        </nav>
-        <div class="workspace-title">
-          <h1>${escapeHtml(conversation.subject || "Conversation")}</h1>
-          ${statusPill(operations.operational_status || conversation.status)}
-        </div>
-        <p>${escapeHtml(contact.display_name || contact.primary_email || "Unknown contact")}
-          · ${escapeHtml(channelLabel(conversation.channel))}
-          · Updated ${escapeHtml(formatRelativeTime(conversation.last_message_at))}</p>
-      </div>
-      <div class="workspace-actions">
-        ${canReply ? `<button class="button secondary" data-action="analyse">Run AI analysis</button>` : ""}
-        ${currentStatus === "archived"
+            : "",
+      escapeHtml(conversation.subject || "Conversation"),
+      escapeHtml(conversation.subject || "Conversation"),
+      statusPill(operations.operational_status || conversation.status),
+      escapeHtml(contact.display_name || contact.primary_email || "Unknown contact"),
+      escapeHtml(channelLabel(conversation.channel)),
+      escapeHtml(formatRelativeTime(conversation.last_message_at)),
+      canReply ? `<button class="button secondary" data-action="analyse">Run AI analysis</button>` : "",
+      currentStatus === "archived"
           ? `<span class="archive-state">Archived</span>`
           : themedSelect({
             id: "workspace-status",
@@ -1443,8 +1384,8 @@ function workspaceView() {
             className: "workspace-status-select",
             options: ["open", "pending", "snoozed", "resolved", "blocked", "quarantined", "escalated"]
               .map((status) => ({ value: status, label: titleCase(status) })),
-          })}
-        ${(currentStatus === "resolved" && roleAllows(role, "status")) || roleAllows(role, "retention") ? `<details class="action-overflow">
+          }),
+      (currentStatus === "resolved" && roleAllows(role, "status")) || roleAllows(role, "retention") ? `<details class="action-overflow">
           <summary class="icon-button" aria-label="More conversation actions">${icons.more}</summary>
           <div class="action-overflow-menu">
             ${currentStatus === "resolved" && roleAllows(role, "status")
@@ -1452,30 +1393,21 @@ function workspaceView() {
               : ""}
             ${roleAllows(role, "retention") ? `<button class="button danger" type="button" data-action="delete-conversation">Delete conversation</button>` : ""}
           </div>
-        </details>` : ""}
-      </div>
-    </section>
-    <div class="workspace-grid">
-      <section class="panel thread-panel">
-        <header class="panel-header">
-          <div><strong>Conversation</strong><span>${conversation.messages?.length || 0} messages</span></div>
-          <span class="channel-label channel-label-${escapeHtml(conversation.channel)}">
-            ${escapeHtml(channelLabel(conversation.channel))}
-          </span>
-        </header>
-        <div class="message-thread">
-          ${(conversation.messages || []).map((message) => `${staticMarkup("workspace-message",
+        </details>` : "",
+      conversation.messages?.length || 0,
+      escapeHtml(conversation.channel),
+      escapeHtml(channelLabel(conversation.channel)),
+      (conversation.messages || []).map((message) => `${staticMarkup("workspace-message",
           message.direction === "outbound" ? "outbound" : "inbound",
           escapeHtml((message.sender || (message.direction === "outbound" ? "A" : "V")).charAt(0).toUpperCase()),
           escapeHtml(message.sender || (
                   message.direction === "outbound" ? "AIMS" : contact.display_name || "Visitor"
                 )),
           escapeHtml(formatDateTime(message.received_at || message.created_at)),
-          escapeHtml(message.body_text || ""))}`).join("") || emptyState("No messages", "The conversation record contains no message bodies.")}
-        </div>
-        ${correctionPanel}
-        ${outcomePanel}
-        ${canReply ? `
+          escapeHtml(message.body_text || ""))}`).join("") || emptyState("No messages", "The conversation record contains no message bodies."),
+      correctionPanel,
+      outcomePanel,
+      canReply ? `
           ${staticMarkup("reply-composer", replyDisabled ? "disabled" : "",
             socialThread?.thread_type === "comment" && socialCapabilities?.privateCommentReplies
               ? `<label class="reply-mode"><span>Reply mode</span>${themedSelect({
@@ -1489,20 +1421,16 @@ function workspaceView() {
                 ],
               })}</label>`
               : turn ? staticMarkup("outreach-reply-pin", escapeHtml(turn)) : "", replyStatus, replyLabel)}
-        ` : `<div class="read-only-banner">Read-only role. Reply and mutation controls are disabled.</div>`}
-      </section>
-      <nav class="workspace-context-tabs" aria-label="Conversation context">
-        ${[
+        ` : `<div class="read-only-banner">Read-only role. Reply and mutation controls are disabled.</div>`,
+      [
           ["details", "Details"],
           ["ai", "AI"],
           ...(socialThread ? [["actions", "Actions"]] : []),
           ["notes", "Notes"],
         ].map(([key, label]) => `<button type="button" data-workspace-context="${key}"
           class="${state.workspaceContextTab === key ? "active" : ""}"
-          aria-pressed="${state.workspaceContextTab === key}">${label}</button>`).join("")}
-      </nav>
-      <aside class="workspace-aside">
-        ${staticMarkup("workspace-contact",
+          aria-pressed="${state.workspaceContextTab === key}">${label}</button>`).join(""),
+      staticMarkup("workspace-contact",
           state.workspaceContextTab === "details" ? "context-active" : "",
           escapeHtml((contact.display_name || "U").charAt(0).toUpperCase()),
           escapeHtml(contact.display_name || "Unknown contact"),
@@ -1513,26 +1441,16 @@ function workspaceView() {
           escapeHtml(titleCase(conversation.workflow || "unassigned")),
           roleAllows(role, "assign") ? staticMarkup("workspace-handling", assignedToMe ? "" : "active", !assignedToMe, assignedToMe ? "active" : "", assignedToMe,
             assignedToMe ? `${escapeHtml(actor)} is handling this conversation. AIMS autonomous replies are paused.`
-              : "AIMS can analyse and reply under the active automation policies.") : "")}
-        ${socialThread ? `<section class="panel detail-card social-control-card ${state.workspaceContextTab === "actions" ? "context-active" : ""}" data-context-section="actions">
-          <header>
-            <strong>${socialThread.thread_type === "dm" ? "DM controls" : "Comment controls"}</strong>
-            <span class="channel-label channel-label-${escapeHtml(socialThread.platform)}">
-              ${escapeHtml(channelLabel(socialThread.platform))}
-            </span>
-          </header>
-          <dl>
-            <div>
-              <dt>Interaction</dt>
-              <dd>${escapeHtml(socialThread.thread_type === "dm" ? "Direct message" : "Comment")}</dd>
-            </div>
-            <div>
-              <dt>Provider status</dt>
-              <dd>${escapeHtml(titleCase(socialThread.provider_status || "unknown"))}</dd>
-            </div>
-            <div><dt>Account</dt><dd>${escapeHtml(socialThread.account_id || "Unknown")}</dd></div>
-          </dl>
-          ${socialMonitorOnly
+              : "AIMS can analyse and reply under the active automation policies.") : ""),
+      socialThread ? staticMarkup("workspace-social-controls",
+      state.workspaceContextTab === "actions" ? "context-active" : "",
+      socialThread.thread_type === "dm" ? "DM controls" : "Comment controls",
+      escapeHtml(socialThread.platform),
+      escapeHtml(channelLabel(socialThread.platform)),
+      escapeHtml(socialThread.thread_type === "dm" ? "Direct message" : "Comment"),
+      escapeHtml(titleCase(socialThread.provider_status || "unknown")),
+      escapeHtml(socialThread.account_id || "Unknown"),
+      socialMonitorOnly
             ? `<p class="social-lock-note">Monitoring-only mode is active. Provider mutations remain locked until
                 the live intake canaries are accepted.</p>`
             : canReply ? `<div class="social-action-grid">
@@ -1552,39 +1470,35 @@ function workspaceView() {
                   data-moderation-status="rejected">Request reject</button>`
               : ""}
             ${socialThread.thread_type === "comment" && socialCapabilities?.deleteComments ? `<button class="button danger compact" data-social-approval="delete">Request delete</button>` : ""}
-          </div>` : ""}
-          ${!socialMonitorOnly && executableModerationApprovals.length ? `<div class="approved-action-list">
+          </div>` : "",
+      !socialMonitorOnly && executableModerationApprovals.length ? `<div class="approved-action-list">
             <strong>Approved actions ready</strong>
             ${executableModerationApprovals.map((approval) => `<button class="button primary compact"
               data-social-approved-id="${escapeHtml(approval.id)}">
               Execute ${escapeHtml(titleCase(approval.action_type || "action"))}
             </button>`).join("")}
-          </div>` : ""}
-        </section>` : ""}
-        <section class="panel detail-card ai-card ${state.workspaceContextTab === "ai" ? "context-active" : ""}" data-context-section="ai">
-          <header><strong>AIMS analysis</strong><span class="ai-state risk-${escapeHtml(aiState.risk_level || "unknown")}">${escapeHtml(titleCase(aiState.risk_level || "Unanalysed"))}</span></header>
-          <p class="ai-summary">${escapeHtml(aiState.summary_text || "No current summary has been returned.")}</p>
-          <dl>
-            <div><dt>Intent</dt><dd>${escapeHtml(titleCase(aiState.intent || "Unknown"))}</dd></div>
-            <div>
-              <dt>Priority</dt>
-              <dd>${escapeHtml(titleCase(aiState.priority_label || "Unknown"))}${aiState.priority_score !== undefined
+          </div>` : "") : "",
+      state.workspaceContextTab === "ai" ? "context-active" : "",
+      escapeHtml(aiState.risk_level || "unknown"),
+      escapeHtml(titleCase(aiState.risk_level || "Unanalysed")),
+      escapeHtml(aiState.summary_text || "No current summary has been returned."),
+      escapeHtml(titleCase(aiState.intent || "Unknown")),
+      escapeHtml(titleCase(aiState.priority_label || "Unknown")),
+      aiState.priority_score !== undefined
                 ? ` (${escapeHtml(aiState.priority_score)})`
-                : ""}</dd>
-            </div>
-            <div><dt>Sentiment</dt><dd>${escapeHtml(titleCase(aiState.sentiment || "Unknown"))}</dd></div>
-            <div><dt>Next action</dt><dd>${escapeHtml(aiState.next_action || "Not set")}</dd></div>
-          </dl>
-          ${drafts.length ? `<div class="draft-box"><strong>Latest draft</strong><p>${escapeHtml(drafts[0].body_text || drafts[0].content || "")}</p>
-            ${canReply ? staticMarkup("workspace-draft-button") : ""}</div>` : ""}
-          ${latestAutoSent ? `${staticMarkup("workspace-auto-sent",
+                : "",
+      escapeHtml(titleCase(aiState.sentiment || "Unknown")),
+      escapeHtml(aiState.next_action || "Not set"),
+      drafts.length ? `<div class="draft-box"><strong>Latest draft</strong><p>${escapeHtml(drafts[0].body_text || drafts[0].content || "")}</p>
+            ${canReply ? staticMarkup("workspace-draft-button") : ""}</div>` : "",
+      latestAutoSent ? `${staticMarkup("workspace-auto-sent",
           escapeHtml(channelLabel(latestAutoSentDetails.channel || conversation.channel)),
           escapeHtml(autoSentConfidence),
           escapeHtml(autoSentGrounding),
           escapeHtml(latestAutoSentDetails.model || "Deterministic"),
           escapeHtml(autoSentReasons),
-          escapeHtml(formatDateTime(latestAutoSent.occurred_at || latestAutoSent.created_at)))}` : ""}
-          ${pendingApproval ? `<div class="approval-box">
+          escapeHtml(formatDateTime(latestAutoSent.occurred_at || latestAutoSent.created_at)))}` : "",
+      pendingApproval ? `<div class="approval-box">
             <strong>Approval required</strong>
             <p>${escapeHtml(pendingApproval.rationale
               || `Review ${titleCase(pendingApproval.action_type || "action")} scope and evidence.`)}</p>
@@ -1594,9 +1508,8 @@ function workspaceView() {
               <button class="button primary" data-approval-id="${escapeHtml(pendingApproval.id)}"
                 data-decision="approve">Approve</button>
             </div>` : ""}
-          </div>` : ""}
-        </section>
-        ${attachments.length ? `<section class="panel detail-card attachment-card ${state.workspaceContextTab === "details" ? "context-active" : ""}" data-context-section="details">
+          </div>` : "",
+      attachments.length ? `<section class="panel detail-card attachment-card ${state.workspaceContextTab === "details" ? "context-active" : ""}" data-context-section="details">
           <header><strong>Attachments</strong><span>${attachments.length}</span></header>
           <div class="attachment-list">
             ${attachments.map((attachment) => {
@@ -1614,21 +1527,15 @@ function workspaceView() {
                     </span>`)}`;
             }).join("")}
           </div>
-        </section>` : ""}
-        <section class="panel detail-card ${state.workspaceContextTab === "notes" ? "context-active" : ""}" data-context-section="notes">
-          <header><strong>Private notes</strong><span>${workspace.notes?.length || 0}</span></header>
-          <div class="notes-list">
-            ${(workspace.notes || []).slice(0, 4).map((note) => `<article>
+        </section>` : "",
+      state.workspaceContextTab === "notes" ? "context-active" : "",
+      workspace.notes?.length || 0,
+      (workspace.notes || []).slice(0, 4).map((note) => `<article>
               <strong>${escapeHtml(note.author || note.created_by || "Operator")}</strong>
               <p>${escapeHtml(note.body_text || "")}</p>
               <small>${escapeHtml(formatRelativeTime(note.created_at))}</small>
-            </article>`).join("") || `<p class="muted">No private notes.</p>`}
-          </div>
-          ${roleAllows(role, "note") ? staticMarkup("note-composer") : ""}
-        </section>
-      </aside>
-    </div>
-  `);
+            </article>`).join("") || `<p class="muted">No private notes.</p>`,
+      roleAllows(role, "note") ? staticMarkup("note-composer") : ""));
 }
 
 async function downloadAttachment(attachmentId, button) {
@@ -1704,21 +1611,18 @@ function outreachView() {
       + `<td>${escapeHtml(row.updated_at ? formatDateTime(row.updated_at) : "Unavailable")}</td><td>${action}</td></tr>`;
   }).join("")}
     </tbody></table></div>` : emptyState("No delivery evidence recorded", `No ${campaign} outbox records have been returned by AIMS.`);
-  return shell(`
-    ${pageHeader("Outreach operations", "Authenticated controls and evidence for Guest Article and Book Feature campaigns.",
-      `<button class="button secondary" data-action="refresh-outreach" ${state.outreachLoading ? "disabled" : ""}>${state.outreachLoading ? "Refreshing…" : "Refresh"}</button>`)}
-    ${state.outreachError ? `<div class="snapshot-warning" role="alert">${escapeHtml(state.outreachError)}</div>` : ""}
-    <div class="summary-grid outreach-summary">
-      ${card("Guest Article", guest ? guest.sendEnabled ? "Sending configured on" : "Sending off" : "Unavailable",
-    guest ? `Automation ${guest.enabled ? "enabled" : "disabled"}` : "Status unavailable")}
-      ${card("Book Feature", 
+  return shell(staticMarkup("outreach-layout",
+      pageHeader("Outreach operations", "Authenticated controls and evidence for Guest Article and Book Feature campaigns.",
+      `<button class="button secondary" data-action="refresh-outreach" ${state.outreachLoading ? "disabled" : ""}>${state.outreachLoading ? "Refreshing…" : "Refresh"}</button>`),
+      state.outreachError ? `<div class="snapshot-warning" role="alert">${escapeHtml(state.outreachError)}</div>` : "",
+      card("Guest Article", guest ? guest.sendEnabled ? "Sending configured on" : "Sending off" : "Unavailable",
+    guest ? `Automation ${guest.enabled ? "enabled" : "disabled"}` : "Status unavailable"),
+      card("Book Feature", 
         bookStatus?.mode ? String(bookStatus.mode).replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()) : "Unavailable",
         bookStatus ? bookStatus.dispatchEnabled === true
-    ? "Dispatch enabled" : bookStatus.dispatchEnabled === false ? "No dispatch authorised" : "Dispatch status unavailable" : "Status unavailable")}
-    </div>
-    <section class="panel outreach-panel">
-      ${staticMarkup("outreach-shared-heading")}
-      ${bookStatus ? `<p>Scheduler owner: ${escapeHtml(show(bookStatus.schedulerOwner))} · Pilot authorised: `
+    ? "Dispatch enabled" : bookStatus.dispatchEnabled === false ? "No dispatch authorised" : "Dispatch status unavailable" : "Status unavailable"),
+      staticMarkup("outreach-shared-heading"),
+      bookStatus ? `<p>Scheduler owner: ${escapeHtml(show(bookStatus.schedulerOwner))} · Pilot authorised: `
     + `${bookStatus.pilotAuthorised === true ? "Yes" : bookStatus.pilotAuthorised === false ? "No" : "Unavailable"}`
     + ` · Configuration version: ${escapeHtml(show(bookStatus.configurationVersion))}</p>
       <dl class="outreach-status-grid">
@@ -1728,47 +1632,39 @@ function outreachView() {
         ${field("Daily cap", show(bookStatus.dailyCap))}
       </dl>
       ${staticMarkup("outreach-mode-controls", bookStatus.dispatchEnabled ? "" : "disabled")}`
-    : `<p role="status">Book Feature status unavailable: ${escapeHtml(state.outreach?.bookStatus?.error || "refresh to retry")}</p>`}
-    </section>
-    <div class="quick-filters" aria-label="Outreach campaigns">
-      ${[["guest", "Guest Article"], ["book", "Book Feature"]].map(([key, label]) => `<button class="quick-filter ${state.outreachTab === key ? "active" : ""}" data-outreach-tab="${key}"
-        aria-pressed="${state.outreachTab === key}">${label}</button>`).join("")}
-    </div>
-    <section class="panel outreach-panel" ${state.outreachTab !== "guest" ? "hidden" : ""}>
-      ${staticMarkup("outreach-guest-heading")}
-      ${guest ? `<dl class="outreach-status-grid">
+    : `<p role="status">Book Feature status unavailable: ${escapeHtml(state.outreach?.bookStatus?.error || "refresh to retry")}</p>`,
+      [["guest", "Guest Article"], ["book", "Book Feature"]].map(([key, label]) => `<button class="quick-filter ${state.outreachTab === key ? "active" : ""}" data-outreach-tab="${key}"
+        aria-pressed="${state.outreachTab === key}">${label}</button>`).join(""),
+      state.outreachTab !== "guest" ? "hidden" : "",
+      staticMarkup("outreach-guest-heading"),
+      guest ? `<dl class="outreach-status-grid">
         ${field("Initial sending", guest.sendEnabled ? "Enabled in configuration" : "Disabled")}
         ${field("Automatic follow-up", guest.followUpEnabled ? "Enabled in configuration" : "Disabled")}
         ${field("Maximum follow-ups", show(guest.maxFollowUps))}
         ${field("Daily send cap", show(guest.maxSendsPerDay))}
         ${field("Schedule", `${(guest.schedule?.days || []).join(", ")} · ${show(guest.schedule?.time)} ${show(guest.schedule?.timezone)}`)}
         ${field("Article auto-send", guest.articleAutoSendEnabled ? "Enabled in configuration" : "Disabled")}
-      </dl>` : `<p role="status">Guest Article status unavailable: ${escapeHtml(state.outreach?.guest?.error || "refresh to retry")}</p>`}
-      ${outboxTable(guestOutbox, "Guest Article", "Recent Guest Article delivery evidence", false)}
-    </section>
-    <section class="panel outreach-panel" ${state.outreachTab !== "book" ? "hidden" : ""}>
-      ${staticMarkup("outreach-book-heading")}
-      ${campaigns ? campaignTable : `<p role="status">Campaign history unavailable: ${escapeHtml(state.outreach?.bookOverview?.error || "refresh to retry")}</p>`}
-      ${occurrences ? `<details class="outreach-occurrences">`
-    + `<summary>Recent scheduled occurrences (${occurrences.length})</summary>${occurrenceList}</details>` : ""}
-      ${outboxTable(recentOutbox, "Book Feature", "Recent Book Feature delivery evidence", true)}
-      ${staticMarkup("outreach-delivery-note")}
-    </section>
-    <section class="panel outreach-panel" ${state.outreachTab !== "book" ? "hidden" : ""}>${staticMarkup("outreach-measurements-heading")}
-      <dl class="outreach-status-grid">
-        ${field("Candidate references", show(overview?.evidence?.candidateReferences))}
-        ${field("Qualified opportunities", show(overview?.opportunities?.qualified))}
-        ${field("Delivered", show(overview?.delivered))}
-        ${field("Responses", show(overview?.responses))}
-        ${field("Measured cost (USD)", show(overview?.actualCostUsd))}
-        ${field("Unreported cost items", show(overview?.cost?.unknownItems))}
-        ${field("Unknown delivery", show(overview?.outbox?.unknown))}
-        ${field("Queued", show(overview?.outbox?.queued))}
-        ${field("Attribution", show(overview?.attribution))}
-      </dl>
-    </section>
-    ${state.outreach?.loadedAt ? `<p class="muted">Last checked ${escapeHtml(formatDateTime(state.outreach.loadedAt))}.</p>` : ""}
-  `);
+      </dl>` : `<p role="status">Guest Article status unavailable: ${escapeHtml(state.outreach?.guest?.error || "refresh to retry")}</p>`,
+      outboxTable(guestOutbox, "Guest Article", "Recent Guest Article delivery evidence", false),
+      state.outreachTab !== "book" ? "hidden" : "",
+      staticMarkup("outreach-book-heading"),
+      campaigns ? campaignTable : `<p role="status">Campaign history unavailable: ${escapeHtml(state.outreach?.bookOverview?.error || "refresh to retry")}</p>`,
+      occurrences ? `<details class="outreach-occurrences">`
+    + `<summary>Recent scheduled occurrences (${occurrences.length})</summary>${occurrenceList}</details>` : "",
+      outboxTable(recentOutbox, "Book Feature", "Recent Book Feature delivery evidence", true),
+      staticMarkup("outreach-delivery-note"),
+      state.outreachTab !== "book" ? "hidden" : "",
+      staticMarkup("outreach-measurements-heading"),
+      field("Candidate references", show(overview?.evidence?.candidateReferences)),
+      field("Qualified opportunities", show(overview?.opportunities?.qualified)),
+      field("Delivered", show(overview?.delivered)),
+      field("Responses", show(overview?.responses)),
+      field("Measured cost (USD)", show(overview?.actualCostUsd)),
+      field("Unreported cost items", show(overview?.cost?.unknownItems)),
+      field("Unknown delivery", show(overview?.outbox?.unknown)),
+      field("Queued", show(overview?.outbox?.queued)),
+      field("Attribution", show(overview?.attribution)),
+      state.outreach?.loadedAt ? `<p class="muted">Last checked ${escapeHtml(formatDateTime(state.outreach.loadedAt))}.</p>` : ""));
 }
 
 let renderedView = null;

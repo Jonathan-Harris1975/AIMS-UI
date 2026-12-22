@@ -718,19 +718,18 @@ input, textarea, select, button { max-width: 100%; }
 
 
 /* Operator workflow navigation and paged queue */
-.nav-group-heading { margin: 14px 12px 4px; color: var(--aims-text-faint); font-size: var(--aims-type-xs); }
-.queue-page-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; min-width: 0; }
-.queue-page-controls label { display: grid; gap: 4px; min-width: 0; flex: 1 1 200px; }
-.queue-page-controls input { min-height: 44px; width: 100%; min-width: 0; }
-.queue-page-controls p { flex: 1 0 100%; margin: 0; overflow-wrap: anywhere; }
-.queue-next { margin: 12px 0; min-height: 44px; }
-.settings-disclosure { grid-column: 1 / -1; min-width: 0; border: 1px solid var(--aims-border); border-radius: var(--aims-radius-md); padding: 12px; }
-.settings-disclosure > summary { cursor: pointer; min-height: 36px; padding: 8px 0; font-weight: 600; }
-.settings-disclosure > .panel { margin-top: 8px; }
+.nav-group-heading { margin: 14px 12px 4px; font-size: var(--aims-type-xs); }
+.queue-page-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.queue-page-controls label { display: grid; flex: 1 1 200px; }
+.queue-page-controls input { min-height: 44px; width: 100%; }
+.queue-page-controls p { flex: 1 0 100%; }
+
+.settings-disclosure { grid-column: 1 / -1; padding: 8px; }
+.settings-disclosure > summary { cursor: pointer; min-height: 44px; }
+
 .outreach-panel[hidden] { display: none; }
 @media (max-width: 640px) {
-  .queue-page-controls > button { flex: 1 1 auto; min-height: 44px; }
-  .workspace-grid, .message-thread, .reply-composer { min-width: 0; overflow-wrap: anywhere; }
+  .queue-page-controls > button { min-height: 44px; }
   .reply-composer > div:last-child { flex-wrap: wrap; }
   .reply-composer textarea { font-size: 16px; }
 }

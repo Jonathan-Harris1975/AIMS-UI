@@ -622,6 +622,313 @@
   </span>
 </button>
   </template>
+  <template id="nav-group-heading"><p class="nav-group-heading">{{0}}</p></template>
+  <template id="sidebar-navigation">
+<div class="nav-group {{0}}">
+<button class="nav-item {{1}}" data-view="inbox"
+                aria-expanded="{{2}}"
+                 data-slot-3="" >
+                {{4}}<span>{{5}}</span><span class="nav-group-chevron">{{6}}</span>
+</button>
+<div class="nav-submenu" aria-label="Unified inbox sections">
+                {{7}}
+</div>
+</div>
+          </template>
+  <template id="embedded-navigation">
+<nav class="embedded-nav" aria-label="Communications sections">
+<div class="embedded-nav-scroll">
+            {{0}}
+</div>
+<button class="embedded-notification-button" data-action="toggle-notifications" aria-label="Notifications" aria-expanded="{{1}}" aria-controls="notification-panel">
+            {{2}}<span  data-slot-3="" >{{4}}</span>
+</button>
+</nav>
+        {{5}}
+        </template>
+  <template id="themed-select-layout"><div class="themed-select {{0}} {{1}}" data-themed-select>
+    <select class="themed-select-proxy" data-slot-2=""  data-slot-3=""  data-slot-4=""  aria-label="{{5}}"  data-slot-6=""  tabindex="-1">
+      {{7}}
+    </select>
+    <button class="themed-select-trigger" type="button" data-themed-select-trigger aria-haspopup="listbox"
+      aria-expanded="false"  data-slot-8="" >
+      <span>{{9}}</span><b aria-hidden="true">{{10}}</b>
+    </button>
+    <div class="themed-select-menu" role="listbox" aria-label="{{11}}">
+      {{12}}
+    </div>
+  </div></template>
+  <template id="queue-filter-layout">
+    <details class="filter-disclosure"  data-slot-0="" >
+      <summary>Filters{{1}}</summary>
+      <div class="filter-bar {{2}}">
+      {{3}}
+      {{4}}
+      {{5}}
+      <label class="check-filter"><input type="checkbox" data-filter="overdue"  data-slot-6="" ><span>Overdue only</span></label>
+      <button class="text-button" data-action="clear-filters">Clear filters</button>
+      </div>
+    </details>
+  </template>
+  <template id="queue-page-controls"><div class="queue-page-controls">
+    <label>Search conversations <input id="queue-search" type="search" maxlength="200" value="{{0}}" placeholder="Contact, subject or channel"></label>
+    <button type="button" class="button secondary compact" data-action="save-filter">Save filter for session</button>
+    {{1}}
+    <p role="status">{{2}}</p>
+    {{3}}
+  </div></template>
+  <template id="operator-approval-card"><article class="approval-card">
+        <div class="approval-icon">{{0}}</div>
+        <div class="approval-copy"><span class="risk-label">{{1}} risk</span>
+          <h3>{{2}}</h3>
+          <p>{{3}} · {{4}}</p>
+          <small>{{5}} · Requested {{6}}
+          · Expires {{7}}</small></div>
+        <div class="approval-actions"><button class="button secondary" data-conversation-id="{{8}}">Review context</button></div></article></template>
+  <template id="contact-card"><article class="contact-card">
+          <div class="avatar large">{{0}}</div>
+          <div>
+            <strong>{{1}}</strong>
+            <span>{{2}}</span>
+            <small>
+              {{3}} · {{4}}
+            </small>
+          </div>
+          <div class="contact-card-actions">
+            <button class="button secondary compact" type="button"
+              data-contact-id="{{5}}">Manage</button>
+            <button class="icon-button" type="button" data-conversation-id="{{6}}"
+              aria-label="Open latest conversation">{{7}}</button>
+          </div>
+        </article></template>
+  <template id="quarantine-layout">
+    {{0}}
+    <section class="panel">
+      <div class="quarantine-filters">
+        <button class="button {{1}}" data-quarantine-status="active">Active</button>
+        <button class="button {{2}}" data-quarantine-status="history">History</button>
+        <small>Up to 500 records; history follows retention.</small>
+      </div>
+      {{3}}
+    </section>
+  </template>
+  <template id="quarantine-card"><article>
+          <div>
+            {{0}}
+            <span class="channel-label">{{1}}</span>
+            <h3>{{2}}</h3>
+            <p>{{3}}</p>
+            <small>{{4}} · {{5}} attempts · {{6}}</small>
+            {{7}}
+            <details><summary>Technical details</summary><pre>{{8}}</pre></details>
+            {{9}}
+          </div>
+          <div>
+            {{10}}
+            {{11}}
+          </div>
+        </article></template>
+  <template id="settings-layout">
+    {{0}}
+<div class="settings-grid">
+<details class="settings-disclosure"><summary>Connection and identity</summary>
+{{1}}
+{{2}}
+</details>
+<details class="settings-disclosure"><summary>Display and notifications</summary>
+{{3}}
+{{4}}
+</details>
+{{5}}
+{{6}}
+<details class="settings-disclosure"><summary>Technical information</summary>
+{{7}}
+{{8}}
+</details>
+</div>
+  </template>
+  <template id="workspace-layout">
+    <section class="workspace-header">
+      <button class="back-button" data-view="{{0}}">‹ <span>{{1}}</span></button>
+      <div>
+        <nav class="workspace-breadcrumb" aria-label="Breadcrumb">
+          <button type="button" data-view="inbox">Unified inbox</button><span>/</span>
+          {{2}}
+          <strong>{{3}}</strong>
+        </nav>
+        <div class="workspace-title">
+          <h1>{{4}}</h1>
+          {{5}}
+        </div>
+        <p>{{6}}
+          · {{7}}
+          · Updated {{8}}</p>
+      </div>
+      <div class="workspace-actions">
+        {{9}}
+        {{10}}
+        {{11}}
+      </div>
+    </section>
+    <div class="workspace-grid">
+      <section class="panel thread-panel">
+        <header class="panel-header">
+          <div><strong>Conversation</strong><span>{{12}} messages</span></div>
+          <span class="channel-label channel-label-{{13}}">
+            {{14}}
+          </span>
+        </header>
+        <div class="message-thread">
+          {{15}}
+        </div>
+        {{16}}
+        {{17}}
+        {{18}}
+      </section>
+      <nav class="workspace-context-tabs" aria-label="Conversation context">
+        {{19}}
+      </nav>
+      <aside class="workspace-aside">
+        {{20}}
+        {{21}}
+        <section class="panel detail-card ai-card {{22}}" data-context-section="ai">
+          <header><strong>AIMS analysis</strong><span class="ai-state risk-{{23}}">{{24}}</span></header>
+          <p class="ai-summary">{{25}}</p>
+          <dl>
+            <div><dt>Intent</dt><dd>{{26}}</dd></div>
+            <div>
+              <dt>Priority</dt>
+              <dd>{{27}}{{28}}</dd>
+            </div>
+            <div><dt>Sentiment</dt><dd>{{29}}</dd></div>
+            <div><dt>Next action</dt><dd>{{30}}</dd></div>
+          </dl>
+          {{31}}
+          {{32}}
+          {{33}}
+        </section>
+        {{34}}
+        <section class="panel detail-card {{35}}" data-context-section="notes">
+          <header><strong>Private notes</strong><span>{{36}}</span></header>
+          <div class="notes-list">
+            {{37}}
+          </div>
+          {{38}}
+        </section>
+      </aside>
+    </div>
+  </template>
+  <template id="workspace-social-controls"><section class="panel detail-card social-control-card {{0}}" data-context-section="actions">
+          <header>
+            <strong>{{1}}</strong>
+            <span class="channel-label channel-label-{{2}}">
+              {{3}}
+            </span>
+          </header>
+          <dl>
+            <div>
+              <dt>Interaction</dt>
+              <dd>{{4}}</dd>
+            </div>
+            <div>
+              <dt>Provider status</dt>
+              <dd>{{5}}</dd>
+            </div>
+            <div><dt>Account</dt><dd>{{6}}</dd></div>
+          </dl>
+          {{7}}
+          {{8}}
+        </section></template>
+  <template id="outreach-layout">
+    {{0}}
+    {{1}}
+    <div class="summary-grid outreach-summary">
+      {{2}}
+      {{3}}
+    </div>
+    <section class="panel outreach-panel">
+      {{4}}
+      {{5}}
+    </section>
+    <div class="quick-filters" aria-label="Outreach campaigns">
+      {{6}}
+    </div>
+    <section class="panel outreach-panel"  data-slot-7="" >
+      {{8}}
+      {{9}}
+      {{10}}
+    </section>
+    <section class="panel outreach-panel"  data-slot-11="" >
+      {{12}}
+      {{13}}
+      {{14}}
+      {{15}}
+      {{16}}
+    </section>
+    <section class="panel outreach-panel"  data-slot-17="" >{{18}}
+      <dl class="outreach-status-grid">
+        {{19}}
+        {{20}}
+        {{21}}
+        {{22}}
+        {{23}}
+        {{24}}
+        {{25}}
+        {{26}}
+        {{27}}
+      </dl>
+    </section>
+    {{28}}
+  </template>
+  <template id="overview-layout">
+    {{0}}
+{{1}}
+    {{2}}
+<div class="dashboard-grid">
+{{3}}
+<section class="panel"><header class="panel-header"><div><strong>Performance</strong><span>Reporting-window metrics</span></div>
+<button class="text-button" data-view="analytics">Open Analytics</button></header></section>
+</div>
+  </template>
+  <template id="inbox-layout">
+    {{0}}
+    <section class="panel inbox-panel">
+      <header class="panel-header stacked">
+        <div>
+          <strong>{{1}}</strong>
+          <span>Server-filtered live queue</span>
+        </div>
+        {{2}}{{3}}{{4}}{{5}}
+      </header>
+      {{6}}
+    </section>
+  </template>
+  <template id="social-queue-layout">
+    {{0}}
+    <section class="panel inbox-panel social-group-panel">
+      <header class="panel-header stacked">
+        <div>
+          <strong>{{1}}{{2}}</strong>
+          <span>{{3}}</span>
+          {{4}}
+        </div>
+        {{5}}{{6}}{{7}}
+      </header>
+      {{8}}
+    </section>
+  </template>
+  <template id="manual-mail-layout">
+    {{0}}
+    {{1}}
+    <section class="manual-mail-layout">
+      <div class="panel manual-mail-list">
+        <header><strong>{{2}}</strong><span>{{3}} recent</span></header>
+        {{4}}
+      </div>
+      <div class="panel manual-mail-reader">{{5}}</div>
+    </section>
+    {{6}}
+  </template>
   </body>
 </html>
 
