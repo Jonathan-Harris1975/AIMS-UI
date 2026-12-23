@@ -366,3 +366,17 @@ test('intelligence digest client and view keep disabled, unavailable and measure
   assert.match(html, /id="intelligence-digest"/)
 })
 
+
+test('embedded navigation restores horizontal position and reveals the selected tab without scrolling the page', async () => {
+  const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
+  const source = app.slice(app.indexOf('function keepActiveTabVisible('), app.indexOf('function render()'))
+  const reveal = new Function(source + '\nreturn keepActiveTabVisible')()
+  for (const [left, right, expected] of [[20, 60, 30], [90, 140, 70], [-20, 20, 10]]) {
+    const scroller = { scrollLeft: 0, querySelector: () => ({ getBoundingClientRect: () => ({ left, right }) }),
+      getBoundingClientRect: () => ({ left: 0, right: 100 }) }
+    reveal(scroller, 30)
+    assert.equal(scroller.scrollLeft, expected)
+  }
+  assert.match(app, /root.querySelectorAll\(navSelector\)\.forEach\(\(scroller, i\) => keepActiveTabVisible\(scroller, navScroll\[i\]\)\)/)
+  assert.doesNotMatch(source, /scrollIntoView|window\.scroll/)
+})

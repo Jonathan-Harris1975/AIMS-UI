@@ -608,6 +608,7 @@ input, textarea, select, button { max-width: 100%; }
   border: 0;
   border-bottom: 2px solid transparent;
   font-size: var(--aims-type-sm);
+  padding-inline: var(--aims-space-2);
 }
 .layout.embedded .embedded-nav-item.active,
 .layout.embedded .embedded-inbox-subnav-item.active {

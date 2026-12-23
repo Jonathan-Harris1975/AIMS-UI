@@ -1671,6 +1671,14 @@ function outreachView() {
 
 let renderedView = null;
 let renderedEntity = null;
+function keepActiveTabVisible(scroller, priorScroll) {
+  scroller.scrollLeft = priorScroll || 0;
+  const active = scroller.querySelector(".active");
+  if (!active) return;
+  const view = scroller.getBoundingClientRect(), tab = active.getBoundingClientRect();
+  scroller.scrollLeft += Math.min(0, tab.left - view.left) + Math.max(0, tab.right - view.right);
+}
+
 function render() {
   const entity = state.view === "workspace" ? state.selectedConversationId : state.view === "contacts" ? state.selectedContactId : null;
   const sameView = renderedView === state.view;
@@ -1690,6 +1698,8 @@ function render() {
   renderedEntity = entity;
   const priorScroll = sameView ? window.scrollY : 0;
   const noticeScroll = root.querySelector(".notification-list")?.scrollTop || 0;
+  const navSelector = ".embedded-nav-scroll, .embedded-inbox-subnav-scroll";
+  const navScroll = [...root.querySelectorAll(navSelector)].map(el => el.scrollLeft);
   const legendOpen = sameView && root.querySelector(".comms-indicator-key")?.open;
   renderedView = state.view;
   normaliseFiltersForView();
@@ -1733,6 +1743,7 @@ function render() {
     if (selection && typeof restoredFocus.setSelectionRange === "function") restoredFocus.setSelectionRange(...selection);
   }
   if (sameView) window.scrollTo({ top: priorScroll, behavior: "instant" });
+  root.querySelectorAll(navSelector).forEach((scroller, i) => keepActiveTabVisible(scroller, navScroll[i]));
   const noticeList = root.querySelector(".notification-list");
   if (noticeList) noticeList.scrollTop = noticeScroll;
   const key = root.querySelector(".comms-indicator-key");
