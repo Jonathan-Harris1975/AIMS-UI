@@ -9,12 +9,12 @@ const helpers = app.slice(app.indexOf('function signalLamp('), app.indexOf('func
 const { signalLamp, notificationSignal, statusPill, priorityPill } = new Function(
   'escapeHtml', 'titleCase', helpers + '\nreturn { signalLamp, notificationSignal, statusPill, priorityPill };'
 )(value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;'), String);
-test('signal lamps have fixed lens order and exactly one active lens', () => {
+test('signal lamps have fixed lens order and no implied health for informational/unknown states', () => {
   for (const tone of ['red', 'amber', 'green', 'neutral', 'info', 'orange', 'purple', 'low', 'invalid']) {
     const html = signalLamp(tone);
     assert.match(html, /aria-hidden="true"/);
     assert.deepEqual([...html.matchAll(/data-lens="([^"]+)"/g)].map(x => x[1]), ['red','amber','green']);
-    assert.equal([...html.matchAll(/data-active="true"/g)].length, 1);
+    assert.equal([...html.matchAll(/data-active="true"/g)].length, ["red","amber","green"].includes(tone) ? 1 : 0);
   }
   assert.match(signalLamp('red'), /data-lens="red" data-active="true"/);
   assert.match(signalLamp('green'), /data-lens="green" data-active="true"/);
@@ -29,7 +29,7 @@ test('notifications distinguish severity from operational success', () => {
 test('monitoring snapshot cannot be presented as green verified health', () => {
   assert.match(app, /state\.monitoringUnavailable \|\| state\.error \? "amber" : "neutral"/);
   assert.match(html, /not verified channel health/);
-  assert.match(app, /labelledSignal\(!socialLoaded \? "neutral" : social\.monitorOnly \? "amber" : "green"/);
+  assert.match(app, /labelledSignal\("neutral",\s*!socialLoaded \? "Social configuration unknown"/);
   assert.match(css, /\.signal-lamp > span\[data-active="true"\]/);
 });
 
@@ -44,37 +44,35 @@ test('routine notification severity remains accessible without a redundant visib
   assert.match(row, /signal-lamp signal-red/);
 });
 
-test('monitoring state is accessible but not repeated beside its lamp', () => {
-  assert.match(html, /<strong>Channel monitoring<\/strong>\s*<span class="sr-only">/);
-  assert.match(css, /border: 1px solid #a5b5c9; border-radius: 2px/);
-  assert.match(css, /border-radius: 1px; background: #121d2b; border: 1px solid #71839a/);
-  assert.match(css, /\.signal-lamp\.signal-neutral \{ color: #F1F5FF; \}/);
+test('monitoring state is visible and links to authoritative configuration', () => {
+  assert.match(html, /<strong>Channel monitoring<\/strong><small>/);
+  assert.match(html, /data-view="settings">Channel settings/);
+  assert.match(css, /\.signal-green \{ color: var\(--aims-success\);/);
 });
 
-test('priority and conversation states use the common lamp without visible status wording', () => {
-  for (const [value, tone] of [['critical','red'], ['high','orange'], ['medium','amber'], ['low','low'], ['normal','info'], [null,'neutral']]) {
-    const html = priorityPill(value);
-    assert.match(html, new RegExp('signal-lamp signal-' + tone));
-    assert.match(html, /title="Priority: /);
-    assert.match(html, /<span class="sr-only">Priority: /);
-    assert.equal([...html.matchAll(/data-active="true"/g)].length, 1);
+test('priority and conversation states have one visible caption and accessible context', () => {
+  for (const [value, tone] of [['critical','red'], ['high','amber'], ['medium','amber'], ['low','neutral'], ['normal','info'], [null,'neutral']]) {
+    const markup = priorityPill(value);
+    assert.match(markup, new RegExp('signal-lamp signal-' + tone));
+    assert.match(markup, /title="Priority: /);
+    assert.match(markup, /<span class="sr-only">Priority: /);
+    assert.match(markup, /<span class="indicator-caption" aria-hidden="true">/);
+    assert.equal([...markup.matchAll(/data-active="true"/g)].length, ["red","amber","green"].includes(tone) ? 1 : 0);
   }
-  for (const [value, tone] of [['open','info'], ['pending','amber'], ['blocked','red'], ['unknown','neutral'], ['queued','info'], ['snoozed','purple'], ['resolved','green'], ['sent','green']]) {
-    const html = statusPill(value);
-    assert.match(html, new RegExp('signal-lamp signal-' + tone));
-    assert.match(html, /<span class="sr-only">Status: /);
+  for (const [value, tone] of [['open','info'], ['pending','amber'], ['blocked','red'], ['unknown','neutral'], ['queued','info'], ['snoozed','neutral'], ['resolved','green'], ['sent','green']]) {
+    const markup = statusPill(value);
+    assert.match(markup, new RegExp('signal-lamp signal-' + tone));
+    assert.match(markup, /<span class="sr-only">Status: /);
+    assert.match(markup, /<span class="indicator-caption" aria-hidden="true">/);
+    assert.equal([...markup.matchAll(/data-active="true"/g)].length, ["red","amber","green"].includes(tone) ? 1 : 0);
   }
-  assert.doesNotMatch(css, /\.pill::before|\.priority > span/);
 });
 
-test('communications palette uses the approved colour and physical lens position', () => {
-  for (const [value, lens] of [['critical','red'], ['high','red'], ['medium','amber'], ['normal','amber'], ['low','green'], [null,'amber']]) {
-    assert.match(priorityPill(value), new RegExp('data-lens="' + lens + '" data-active="true"'));
-    assert.doesNotMatch(priorityPill(value), /signal-lamp signal-green/);
-  }
-  for (const [value, lens] of [['open','amber'], ['snoozed','amber'], ['pending','amber'], ['sent','green'], ['blocked','red']]) {
-    assert.match(statusPill(value), new RegExp('data-lens="' + lens + '" data-active="true"'));
-  }
-  assert.match(css, /\.signal-lamp\.signal-orange \{ color: #ff9233; \}/);
-  assert.match(css, /\.signal-lamp\.signal-purple, \.signal-lamp\.signal-low \{ color: #b98aff; \}/);
+test('shared legend uses the exact same renderer on unified and social queues', () => {
+  assert.match(app, /group\(\[\["critical", "Critical \/ urgent"\][\s\S]*prioritySignal\)/);
+  assert.match(app, /group\(\[\["blocked", "Failed \/ blocked"\][\s\S]*statusSignal\)/);
+  assert.equal((app.match(/indicatorKey\(\)/g) || []).length, 3);
+  const template = html.match(/<template id="comms-indicator-key">([\s\S]*?)<\/template>/)[1];
+  assert.doesNotMatch(template, /data-active=/);
+  assert.match(template, /Unlit lenses are informational or unknown/);
 });

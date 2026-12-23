@@ -298,8 +298,8 @@ function approvalMetadata(approval) {
 }
 
 function signalLamp(tone) {
-  const safeTone = ["red", "amber", "green", "info", "neutral", "orange", "purple", "low"].includes(tone) ? tone : "neutral";
-  const active = ["red", "orange"].includes(safeTone) ? "red" : ["green", "low"].includes(safeTone) ? "green" : "amber";
+  const safeTone = ["red", "amber", "green", "info", "neutral"].includes(tone) ? tone : "neutral";
+  const active = ["red", "amber", "green"].includes(safeTone) ? safeTone : null;
   const lenses = ["red", "amber", "green"].map((lens) =>
     `<span data-lens="${lens}" data-active="${lens === active}"></span>`).join("");
   return `<span class="signal-lamp signal-${safeTone}" aria-hidden="true">${lenses}</span>`;
@@ -317,7 +317,7 @@ function statusSignal(status) {
   if (["quarantined", "blocked", "failed", "error", "critical"].includes(value)) return "red";
   if (["pending", "escalated", "replay_pending", "warning", "overdue"].includes(value)) return "amber";
   if (["auto-sent", "auto_sent", "resolved", "completed", "closed", "sent"].includes(value)) return "green";
-  if (value === "snoozed") return "purple";
+  if (value === "snoozed") return "neutral";
   if (["open", "checking", "queued", "in_progress", "human", "assigned", "info"].includes(value)) return "info";
   return "neutral";
 }
@@ -325,31 +325,35 @@ function statusSignal(status) {
 function prioritySignal(priority) {
   const value = String(priority || "unknown").trim().toLowerCase();
   if (value === "critical" || value === "urgent") return "red";
-  if (value === "high") return "orange";
+  if (value === "high") return "amber";
   if (value === "medium") return "amber";
   if (value === "normal") return "info";
-  if (value === "low") return "low";
+  if (value === "low") return "neutral";
   return "neutral";
 }
 
-function labelledSignal(tone, label, kind) {
+function labelledSignal(tone, label, kind, caption = label) {
   const accessible = escapeHtml(label);
   return `<span class="indicator-status indicator-${kind}" title="${accessible}">
-    ${signalLamp(tone)}<span class="sr-only">${accessible}</span></span>`;
+    ${signalLamp(tone)}<span class="sr-only">${accessible}</span><span class="indicator-caption" aria-hidden="true">${escapeHtml(caption)}</span></span>`;
 }
 
 function statusPill(status, label) {
   const value = status || "unknown";
-  const tone = statusSignal(value);
-  const signal = labelledSignal(tone, label || `Status: ${titleCase(value)}`, "state");
-  return ["amber", "red"].includes(tone)
-    ? `${signal}<span class="indicator-caption" aria-hidden="true">${escapeHtml(titleCase(value))}</span>`
-    : signal;
+  return labelledSignal(statusSignal(value), label || `Status: ${titleCase(value)}`, "state", titleCase(value));
 }
 
 function priorityPill(priority) {
   const value = priority || "unknown";
-  return labelledSignal(prioritySignal(value), `Priority: ${titleCase(value)}`, "priority");
+  return labelledSignal(prioritySignal(value), `Priority: ${titleCase(value)}`, "priority", titleCase(value));
+}
+
+function indicatorKey() {
+  const group = (items, toneFor) => items.map(([value, label]) =>
+    `<span>${signalLamp(toneFor(value))}${escapeHtml(label)}</span>`).join("");
+  return staticMarkup("comms-indicator-key",
+    group([["critical", "Critical / urgent"], ["high", "High / medium"], ["normal", "Normal"], ["low", "Low"], ["unknown", "Unknown"]], prioritySignal),
+    group([["blocked", "Failed / blocked"], ["pending", "Pending"], ["open", "Open"], ["resolved", "Resolved / sent"], ["snoozed", "Snoozed"], ["unknown", "Unknown"]], statusSignal));
 }
 
 function staticMarkup(id, ...values) {
@@ -473,13 +477,13 @@ function summaryCards() {
   const approvals = state.approvals?.total ?? "Unavailable";
   const overdue = rows.filter((row) => row.response_overdue).length;
   const automated = rows.filter((row) => row.owner_type === "automation").length;
-  const automationRate = rows.length ? Math.round((automated / rows.length) * 100) : 0;
+  const automationRate = rows.length ? Math.round((automated / rows.length) * 100) + "%" : "—";
   return `
     <div class="summary-grid">
       ${summaryCard("Open conversations", open, queueScope, "blue")}
       ${summaryCard("Needs review", approvals, "Verified pending approval records", "purple")}
-      ${summaryCard("Response overdue", overdue, overdue ? "Loaded conversations need attention" : "No loaded overdue targets", overdue ? "red" : "green")}
-      ${summaryCard("Automation assigned", `${automationRate}%`, `${automated} of ${rows.length || 0} loaded conversations`, "cyan")}
+      ${summaryCard("Response overdue", overdue, overdue ? "Loaded conversations need attention" : "No loaded overdue targets", state.error ? "neutral" : overdue ? "red" : "neutral")}
+      ${summaryCard("Automation assigned", automationRate, `${automated} of ${rows.length || 0} loaded conversations`, "cyan")}
     </div>
   `;
 }
@@ -639,9 +643,6 @@ function dashboardView() {
     .sort((a, b) => Number(b.response_overdue) - Number(a.response_overdue)
       || Number(b.priority_score || 0) - Number(a.priority_score || 0))
     .slice(0, 5);
-  const socialPoll = state.socialStatus?.monitoring;
-  const emailAccount = Object.values(state.emailStatus?.accounts || {})[0] || {};
-  const chat = state.chatStatus;
   return shell(staticMarkup("overview-layout",
       pageHeader(
       "Overview",
@@ -652,10 +653,7 @@ function dashboardView() {
       staticMarkup("dashboard-health",
       state.monitoringUnavailable || state.error ? "Incomplete snapshot" : "Configuration snapshot",
       signalLamp(state.monitoringUnavailable || state.error ? "amber" : "neutral"),
-      state.monitoringUnavailable ? "Some monitoring is unavailable · " : "",
-      !socialPoll ? "Unknown" : socialPoll.pollWorkerEnabled ? "Enabled" : "Off",
-      !state.emailStatus ? "Unknown" : emailAccount.workerRunning ? "Polling" : emailAccount.workerStarted ? "Scheduled" : "Off",
-      !chat ? "Unknown" : chat.enabled ? "Enabled" : "Off"),
+      state.monitoringUnavailable || state.error ? "Some monitoring is unavailable" : "Configuration snapshot available"),
       summaryCards(),
       staticMarkup("dashboard-attention", urgent.length ? queueTable(urgent, 5, true) : state.error ? emptyState(
           "Attention status unavailable",
@@ -725,7 +723,7 @@ function inboxView() {
       queueControls(),
       quickFilterBar(),
       filterBar(),
-      document.getElementById("comms-indicator-key").innerHTML,
+      indicatorKey(),
       pagedQueue(queueRows())));
 }
 
@@ -758,6 +756,7 @@ function socialGroupView(type) {
       queueControls(),
       quickFilterBar(),
       filterBar(false, allowedChannels),
+      indicatorKey(),
       pagedQueue(rows)));
 }
 
@@ -1125,9 +1124,10 @@ function analyticsView() {
       summaryCard("Conversation volume", metrics.conversations, "Window", "blue"),
       summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan"),
       summaryCard("Resolved conversations", metrics.resolved, "Created this window", "green"),
-      summaryCard("Quarantine events", metrics.failureCount, "This window", "red"),
+      summaryCard("Quarantine events", metrics.failureCount, "This window", !state.metricsError && metrics.failureCount > 0 ? "red" : "neutral"),
       summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green"),
       summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue"))}
+    <div class="evidence-stack">
     ${staticMarkup("analytics-volume", metrics.channels.map(({ channel, count }) => `<div>
       <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
     </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
@@ -1141,6 +1141,7 @@ function analyticsView() {
     ${staticMarkup("worker-health", escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown")),
       escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt)),
       (metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}): ${escapeHtml(titleCase(worker.status))}</li>`).join(""))}
+    </div>
   `);
 }
 
@@ -1185,9 +1186,11 @@ function intelligenceView() {
       `<button class="button secondary" data-action="load-metrics" ${state.metricsLoading ? "disabled" : ""}>Refresh evidence</button>`)}
     ${state.metricsLoading ? '<p role="status">Loading evidence…</p>' : ""}
     ${state.metricsError ? `<p role="alert">${escapeHtml(state.metricsError)}</p>` : ""}
+    <div class="evidence-stack">
     ${staticMarkup(digestTemplate, digestMessage, ...digestValues)}
     ${selfModelPanel}${shadowPanel}${intelligenceBreakerPanel()}${intelligenceCompetencePanel()}
     ${intelligenceObservationsPanel()}${intelligenceLessonsPanel()}${outreachReplyShadowPanel()}
+    </div>
   `);
 }
 
@@ -1253,7 +1256,7 @@ function settingsView() {
 </div>
 <p class="muted">Info@ only; respects business hours, lease and UID cursor.</p>` : "";
   const socialSetup = staticMarkup("settings-social",
-    labelledSignal(!socialLoaded ? "neutral" : social.monitorOnly ? "amber" : "green",
+    labelledSignal("neutral",
       !socialLoaded ? "Social configuration unknown" : social.monitorOnly ? "Monitoring only" : "Outbound enabled", "state"),
     !socialLoaded ? "Poll worker unknown" : social.pollWorkerEnabled ? "Poll worker enabled" : "Poll worker disabled",
     ["facebook", "instagram", "youtube"].map(platform => {
@@ -1638,7 +1641,6 @@ function outreachView() {
       state.outreachTab !== "guest" ? "hidden" : "",
       staticMarkup("outreach-guest-heading"),
       guest ? `<dl class="outreach-status-grid">
-        ${field("Initial sending", guest.sendEnabled ? "Enabled in configuration" : "Disabled")}
         ${field("Automatic follow-up", guest.followUpEnabled ? "Enabled in configuration" : "Disabled")}
         ${field("Maximum follow-ups", show(guest.maxFollowUps))}
         ${field("Daily send cap", show(guest.maxSendsPerDay))}
