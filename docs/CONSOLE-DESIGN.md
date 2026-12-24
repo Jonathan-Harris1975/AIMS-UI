@@ -1,5 +1,8 @@
 # One workspace design contract
 
+The shared baseline is [Headend design contract](HEADEND-DESIGN.md), maintained
+identically in HIVE-UI and AIMS-UI. This document records AIMS-specific ownership.
+
 The console is an operator workspace, not a collection of dashboards. Its existing
 AIMS tokens match HIVE: restrained navy surfaces, cyan for interaction and focus,
 warm amber/red/green for attention and verified outcomes. Use the shared 4px

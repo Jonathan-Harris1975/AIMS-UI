@@ -31,14 +31,12 @@
   /* Status */
   --aims-success: #6ee7b7;
   --aims-success-soft: rgba(110, 231, 183, 0.10);
-  --aims-info: #93c5fd;
+  --aims-info: var(--aims-text-faint);
   --aims-warning: #fcd34d;
   --aims-warning-soft: rgba(252, 211, 77, 0.10);
   --aims-danger: #fda4af;
   --aims-danger-strong: #be123c;
   --aims-danger-soft: rgba(253, 164, 175, 0.10);
-  --aims-purple: #c4b5fd;
-  --aims-purple-soft: rgba(196, 181, 253, 0.10);
 
   /* Type: five steps */
   --aims-type-xs: 0.75rem;

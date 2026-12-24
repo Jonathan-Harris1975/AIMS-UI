@@ -132,7 +132,7 @@ test('operator overview does not claim healthy or empty state on failed refresh'
   assert.match(app, /else state\.providerHealth = null/)
   assert.match(styles, /\.snapshot-warning/)
   assert.match(styles, /\.dashboard-health/)
-  assert.match(styles, /\.nav-subitem,\s*\.quick-filter,\s*\.button\.compact/)
+  assert.match(styles, /@media \(pointer: coarse\) \{ \.nav-subitem, \.quick-filter, \.button\.compact, \.text-button, \.back-button, input:not\(\[type=checkbox\]\), select \{ min-height:44px/)
 })
 
 test('embedded icon navigation retains accessible names on mobile', async () => {
@@ -155,7 +155,7 @@ test('mobile navigation isolates background and contains keyboard focus', async 
 })
 
 
-test('status count badges and error toasts meet WCAG AA normal-text contrast against brand red', async () => {
+test('status count badges and error toasts use semantic colours with WCAG AA normal-text contrast', async () => {
   const tokens = await readFile(new URL('../packages/theme/tokens.css', import.meta.url), 'utf8')
   const css = await readFile(new URL('../apps/console/styles.css', import.meta.url), 'utf8')
   const hex = (name) => {
@@ -174,19 +174,21 @@ test('status count badges and error toasts meet WCAG AA normal-text contrast aga
   }
   for (const [foreground, background] of [
     ['aims-text', 'aims-danger-strong'],
+    ['aims-ink-inverse', 'aims-warning'],
+    ['aims-text', 'aims-surface-overlay'],
     ['aims-accent-ink', 'aims-accent'],
     ['aims-text-faint', 'aims-surface-overlay'],
   ]) assert.ok(contrast(hex(foreground), hex(background)) >= 4.5, foreground + ' on ' + background + ' fails 4.5:1')
-  for (const selector of [
-    '.nav-item b, .embedded-nav-item b',
-    '.notification-button span, .embedded-notification-button span',
-    '.toast-error',
+  for (const [selector, background, foreground] of [
+    ['.nav-item b, .embedded-nav-item b', 'aims-warning', 'aims-ink-inverse'],
+    ['.notification-button span, .embedded-notification-button span', 'aims-surface-overlay', 'aims-text'],
+    ['.toast-error', 'aims-danger-strong', 'aims-text'],
   ]) {
     const start = css.indexOf(selector + ' {')
     assert.ok(start >= 0, 'Missing tested status selector ' + selector)
     const rule = css.slice(start, css.indexOf('}', start))
-    assert.match(rule, /background: var\(--aims-danger-strong\)/)
-    assert.match(rule, /color: var\(--aims-text\)/)
+    assert.ok(rule.includes(`background: var(--${background})`))
+    assert.ok(rule.includes(`color: var(--${foreground})`))
   }
 })
 
@@ -379,4 +381,34 @@ test('embedded navigation restores horizontal position and reveals the selected 
   }
   assert.match(app, /root.querySelectorAll\(navSelector\)\.forEach\(\(scroller, i\) => keepActiveTabVisible\(scroller, navScroll\[i\]\)\)/)
   assert.doesNotMatch(source, /scrollIntoView|window\.scroll/)
+})
+
+test('shared headend design keeps tokens, control rhythm, focus and announcements consistent', async () => {
+  const [doc, tokens, styles, html, app] = await Promise.all([
+    'docs/HEADEND-DESIGN.md', 'packages/theme/tokens.css', 'apps/console/styles.css',
+    'apps/console/index.html', 'apps/console/app.js',
+  ].map(path => readFile(new URL('../' + path, import.meta.url), 'utf8')))
+  for (const [key, value] of Object.entries({
+    bg: '#061126', 'surface-raised': '#0a192d', 'surface-overlay': '#10223a', accent: '#24c8f0',
+    text: '#eaf7ff', 'text-faint': '#a9c1d1', success: '#6ee7b7', warning: '#fcd34d', danger: '#fda4af',
+  })) {
+    assert.ok(doc.includes(value));
+    assert.ok(tokens.includes(`--aims-${key}: ${value};`));
+  }
+  assert.match(tokens, /--aims-info: var\(--aims-text-faint\)/)
+  assert.match(tokens, /--aims-font: ui-sans-serif, system-ui/)
+  assert.match(tokens, /--aims-type-xs: 0\.75rem;[\s\S]*?--aims-type-sm: 0\.875rem;/)
+  assert.match(tokens, /--aims-type-lg: 1\.25rem;/)
+  assert.match(styles, /\.page-header h1 \{[^}]*font-size: var\(--aims-type-lg\)/)
+  assert.match(styles, /\.embedded-nav-item svg, \.embedded-inbox-subnav-item svg \{ width: 16px; height: 16px;/)
+  assert.match(styles, /\.signal-info, \.signal-neutral \{ color: var\(--aims-text-faint\)/)
+  assert.doesNotMatch(styles, /\.pill-open[^}]*aims-success|\.pill-snoozed[^}]*aims-warning/)
+  assert.match(styles, /a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible,[^}]*outline: 2px solid var\(--aims-accent-strong\)/)
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?scroll-behavior: auto !important/)
+  assert.match(html, /<div id="app" class="app-loading">\s*<div class="boot-card" role="status">/)
+  assert.doesNotMatch(html, /<div id="app"[^>]*aria-live=/)
+  assert.match(app, /class="loading-state" role="status">Loading mail…/)
+  assert.match(app, /event\.metaKey \|\| event\.ctrlKey/)
+  assert.match(app, /event\.key\.toLowerCase\(\) === "k"/)
+  assert.match(doc, /320, 360, 768 and 1440 CSS pixels/)
 })
