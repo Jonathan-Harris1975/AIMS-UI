@@ -132,8 +132,7 @@ test('operator overview does not claim healthy or empty state on failed refresh'
   assert.match(app, /else state\.providerHealth = null/)
   assert.match(styles, /\.snapshot-warning/)
   assert.match(styles, /\.dashboard-health/)
-  assert.match(styles, /@media \(pointer: coarse\) \{[^}]*\.nav-subitem[^}]*\.quick-filter[^}]*min-height: 44px/)
-  assert.match(styles, /@media \(pointer: coarse\) \{ \.button\.compact[^}]*min-height:44px/)
+  assert.match(styles, /@media \(pointer: coarse\) \{ \.nav-subitem, \.quick-filter, \.button\.compact, \.text-button, \.back-button, input:not\(\[type=checkbox\]\), select \{ min-height:44px/)
 })
 
 test('embedded icon navigation retains accessible names on mobile', async () => {

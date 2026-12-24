@@ -569,7 +569,7 @@ input, textarea, select, button { max-width: 100%; }
 .dashboard-health { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin-bottom:1rem; border-bottom:1px solid var(--aims-border); }
 .dashboard-health small { display:block; }
 .dashboard-health .text-button { margin-left:auto; }
-@media (pointer: coarse) { .button.compact, input:not([type=checkbox]), select { min-height:44px; } }
+@media (pointer: coarse) { .nav-subitem, .quick-filter, .button.compact, .text-button, .back-button, input:not([type=checkbox]), select { min-height:44px; } }
 
 /* A visible outline is stronger than a translucent shadow alone on dark surfaces. */
 .themed-select-trigger:focus-visible, .themed-select-option:focus-visible,
