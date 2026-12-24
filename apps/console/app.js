@@ -1228,7 +1228,7 @@ function manualMailView() {
           account?.enabled ? "" : "disabled"),
       escapeHtml(account?.address || "Mailbox"),
       mail.messages.length,
-      mail.loading ? '<div class="loading-state" aria-busy="true">Loading mail…</div>'
+      mail.loading ? '<div class="loading-state" role="status">Loading mail…</div>'
           : (rows || emptyState("No recent mail", "This mailbox has no recent messages.")),
       selected ? `
         ${staticMarkup("mail-reader",
