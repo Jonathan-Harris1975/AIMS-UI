@@ -50,17 +50,8 @@
     <svg data-icon="chevronDown" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.7 8.3 5.3 5.3 5.3-5.3 1.4 1.4-6.7 6.7-6.7-6.7 1.4-1.4Z"/></svg>
     <svg data-icon="more" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/></svg>
   </template>
-  <template id="workflow-card">
-<article class="workflow-card">
-        <div class="workflow-node">{{0}}</div>
-        <div>
-          <strong>{{1}}</strong>
-          <span>{{2}} loaded conversation{{3}}</span>
-          <small>Protected gateway controls.</small>
-        </div>
-        <button class="button secondary" data-view="inbox">Inspect queue</button>
-      </article>
-  </template>
+  <template id="page-header-template"><section class="page-header"><div><h1>{{0}}</h1><p>{{1}}</p></div><div class="page-actions">{{2}}</div></section></template>
+  <template id="summary-cell"><article class="summary-card tone-{{0}}"><div><span>{{1}}</span><strong>{{2}}</strong><small>{{3}}</small></div></article></template>
   <template id="workspace-auto-sent">
 <div class="auto-sent-box">
             <strong>Sent automatically</strong>
@@ -335,11 +326,13 @@
         <button class="button primary" data-action="book-feature-dispatch-once" data-slot-0="">Process one authorised outbox item</button>
       </div>
   </template>
-  <template id="newsletter-panel"><section class="panel analytics-panel">
+  <template id="workflow-row"><article class="panel workflow-record"><div><strong>{{0}}</strong><p>{{1}} · {{2}} recorded runs</p></div><small>Last updated {{3}}<br>Next recorded action {{4}}</small></article></template>
+  <template id="workflow-completed"><details id="completed-workflows" class="panel evidence-history"><summary class="panel-header"><strong>Completed records ({{0}})</strong></summary>{{1}}</details></template>
+  <template id="newsletter-panel"><details id="newsletter-evidence" class="panel analytics-panel evidence-history">
     {{0}}{{1}}{{2}}{{3}}
-  </section></template>
+  </details></template>
   <template id="newsletter-header">
-      <header class="panel-header"><div><strong>Newsletter confirmation</strong><span>SMTP acceptance and confirmed consent are separate outcomes.</span></div></header>
+      <summary class="panel-header"><div><strong>Newsletter confirmation</strong><span>SMTP acceptance and confirmed consent are separate outcomes.</span></div></summary>
   </template>
   <template id="newsletter-note">
       <p>Signup request counters are cumulative for the backend state file, outside this reporting window.</p>
@@ -554,10 +547,10 @@
   <template id="analytics-initial-error"><section class="panel"><p role="alert">{{0}} Select Refresh metrics to retry.</p></section></template>
   <template id="analytics-not-loaded"><section class="panel"><p>Metrics have not been loaded.</p></section></template>
   <template id="analytics-period"><p>Reporting window: {{0}} – {{1}}. Loaded {{2}}.</p></template>
-    <template id="analytics-autonomy"><section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></header>
+    <template id="analytics-autonomy"><details id="autonomy-evidence" class="panel analytics-panel evidence-history">
+      <summary class="panel-header"><div><strong>Automation and review outcomes</strong><span>One per conversation; retries excluded.</span></div></summary>
       {{0}}
-    </section></template>
+    </details></template>
     <template id="intelligence-digest-empty"><section class="panel analytics-panel"><header class="panel-header"><div><strong>Intelligence digest</strong><span>Seven-day observe-only summary</span></div></header><p>{{0}}</p></section></template>
     <template id="intelligence-digest"><section class="panel analytics-panel">
       <header class="panel-header"><div><strong>Intelligence digest</strong><span>Seven-day observe-only summary</span></div></header>
@@ -568,14 +561,14 @@
       </ul>
     </section></template>
     <template id="metric-grid"><div class="metric-grid">{{0}}{{1}}{{2}}{{3}}{{4}}{{5}}</div></template>
-    <template id="worker-health"><section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Worker health</strong><span>Latest heartbeat (not windowed).</span></div></header>
-      <p>{{0}} · Checked {{1}}</p><ul>{{2}}</ul>
-    </section></template>
-    <template id="analytics-volume"><section class="panel analytics-panel">
-      <header class="panel-header"><div><strong>Volume by channel</strong><span>Window share</span></div></header>
+    <template id="worker-health"><details id="worker-evidence" class="panel analytics-panel evidence-history" data-slot-3="">
+      <summary class="panel-header"><div><strong>Worker health · {{0}}</strong><span>Latest heartbeat · Checked {{1}}</span></div></summary>
+      <ul>{{2}}</ul>
+    </details></template>
+    <template id="analytics-volume"><details id="volume-evidence" class="panel analytics-panel evidence-history">
+      <summary class="panel-header"><div><strong>Volume by channel</strong><span>Window share</span></div></summary>
       <div class="analytics-bars">{{0}}</div>
-    </section></template>
+    </details></template>
     <template id="queue-table-row">
 <tr data-conversation-id="{{0}}" tabindex="0" aria-label="Open conversation with {{1}}">
   <td><div class="conversation-cell">
@@ -867,10 +860,10 @@
   </template>
   <template id="overview-layout">
     {{0}}
-{{1}}
     {{2}}
 <div class="evidence-stack">
 {{3}}
+{{1}}
 <section class="panel"><header class="panel-header"><div><strong>Performance</strong><span>Reporting-window metrics</span></div>
 <button class="text-button" data-view="analytics">Open Analytics</button></header></section>
 </div>

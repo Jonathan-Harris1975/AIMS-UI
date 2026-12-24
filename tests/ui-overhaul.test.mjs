@@ -84,7 +84,7 @@ test('Comms Hub uses mapped supplied attention sounds and keeps routine alerts s
 
 test('operator overview shows actual attention items, not ordinary conversations', async () => {
   const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
-  assert.match(app, /const urgent = state\.queue\s*\.filter\(\(row\) => row\.response_overdue/)
+  assert.match(app, /const urgent = state\.queue\s*\.filter\(\(row\) => !\["resolved", "archived"\]\.includes\(row\.operational_status\) && \(row\.response_overdue/)
   assert.match(app, /\["critical", "high"\]/)
   assert.match(app, /\["blocked", "quarantined", "escalated"\]/)
   assert.match(app, /No conversations need attention/)
@@ -106,10 +106,10 @@ test('manual mail inherits defined readable semantic text tokens', async () => {
 })
 
 
-test('mobile KPI layouts stay compact but give very narrow phones full-width cards', async () => {
+test('mobile KPI layouts retain a compact two-column grid even on narrow phones', async () => {
   const styles = await readFile(new URL('../apps/console/styles.css', import.meta.url), 'utf8')
   assert.match(styles, /@media \(max-width: 480px\)[\s\S]*?\.summary-grid, \.metric-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/)
-  assert.match(styles, /@media \(max-width: 360px\) \{\s*\.summary-grid, \.metric-grid \{ grid-template-columns: 1fr; \}/)
+  assert.doesNotMatch(styles, /@media \(max-width: 360px\) \{\s*\.summary-grid, \.metric-grid \{ grid-template-columns: 1fr; \}/)
   assert.match(styles, /\.summary-card:nth-last-child\(-n\+2\) \{ border-bottom: 0; \}/)
 })
 
@@ -208,7 +208,7 @@ test('all console semantic CSS tokens resolve and keyboard focus stays visible',
   }
   assert.match(styles, /\.themed-select-option:focus-visible,[\s\S]*?outline: 2px solid var\(--aims-accent-strong\)/)
   assert.match(styles, /\.manual-mail-dialog\s*\{[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;[^}]*\}/)
-  assert.match(styles, /@media \(max-width: 360px\)\s*\{[\s\S]*?\.summary-card:nth-last-child\(2\)\s*\{[^}]*border-bottom:\s*1px solid var\(--aims-border\)/)
+  assert.match(styles, /@media \(max-width: 360px\)\s*\{[\s\S]*?\.summary-card strong\s*\{[^}]*overflow-wrap:\s*anywhere/)
 })
 
 
