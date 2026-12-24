@@ -28,3 +28,17 @@ is not evidence of operational health. Keep color-independent visible captions.
 Overview counts and scoped queue views are intentional navigational summaries:
 the source record stays authoritative on its own page. Embedded navigation in
 HIVE keeps the same hierarchy; do not mirror HIVE ecosystem-wide controls in AIMS.
+
+## Exception-first layout and density
+
+Overview puts the loaded overdue and pending-review counts first, then the
+highest-priority unresolved queue exceptions. Resolved and archived records
+are not current exceptions. Blocked and quarantined records take priority;
+configuration monitoring remains explicitly a configuration snapshot.
+Workflows puts failure, pending and unknown states before routine states.
+Only positive terminal evidence goes into expandable completed records.
+Analytics shows the observed worker status before historical drilldowns;
+non-healthy or unknown evidence is expanded and historical reports stay accessible.
+Intelligence starts with governed safety controls rather than historical counts.
+Page actions share the compact header pattern and a minimum 44px touch target
+on phones. Two-column KPI cells wrap at 320px without reducing text size.

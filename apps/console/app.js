@@ -467,7 +467,7 @@ ${staticMarkup("notification-panel-template",
 }
 
 function pageHeader(title, copy, actions = "") {
-  return `<section class="page-header"><div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(copy)}</p></div><div class="page-actions">${actions}</div></section>`;
+  return staticMarkup("page-header-template", escapeHtml(title), escapeHtml(copy), actions);
 }
 
 function summaryCards() {
@@ -475,24 +475,21 @@ function summaryCards() {
   const queueScope = state.error ? "Last loaded snapshot; refresh failed" : "In the loaded queue";
   const open = rows.filter((row) => ["open", "pending", "escalated"].includes(row.operational_status)).length;
   const approvals = state.approvals?.total ?? "Unavailable";
-  const overdue = rows.filter((row) => row.response_overdue).length;
+  const overdue = rows.filter((row) => row.response_overdue && !["resolved", "archived"].includes(row.operational_status)).length;
   const automated = rows.filter((row) => row.owner_type === "automation").length;
   const automationRate = rows.length ? Math.round((automated / rows.length) * 100) + "%" : "—";
   return `
     <div class="summary-grid">
+      ${summaryCard("Response overdue", overdue, queueScope, !state.error && overdue ? "red" : "neutral")}
+      ${summaryCard("Needs review", approvals, "Pending approvals", "neutral")}
       ${summaryCard("Open conversations", open, queueScope, "blue")}
-      ${summaryCard("Needs review", approvals, "Verified pending approval records", "purple")}
-      ${summaryCard("Response overdue", overdue, overdue ? "Loaded conversations need attention" : "No loaded overdue targets", state.error ? "neutral" : overdue ? "red" : "neutral")}
       ${summaryCard("Automation assigned", automationRate, `${automated} of ${rows.length || 0} loaded conversations`, "cyan")}
     </div>
   `;
 }
 
 function summaryCard(label, value, foot, tone) {
-  return `<article class="summary-card tone-${tone}">
-    <div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(foot)}</small></div>
-
-  </article>`;
+  return staticMarkup("summary-cell", tone, escapeHtml(label), escapeHtml(value), escapeHtml(foot));
 }
 
 function themedSelect({
@@ -637,10 +634,11 @@ ${staticMarkup("queue-table-head")}
 
 function dashboardView() {
   const urgent = state.queue
-    .filter((row) => row.response_overdue
+    .filter((row) => !["resolved", "archived"].includes(row.operational_status) && (row.response_overdue
       || ["critical", "high"].includes(String(row.priority_label || "").toLowerCase())
-      || ["blocked", "quarantined", "escalated"].includes(String(row.operational_status || "").toLowerCase()))
-    .sort((a, b) => Number(b.response_overdue) - Number(a.response_overdue)
+      || ["blocked", "quarantined", "escalated"].includes(String(row.operational_status || "").toLowerCase())))
+    .sort((a, b) => Number(statusSignal(b.operational_status) === "red") - Number(statusSignal(a.operational_status) === "red")
+      || Number(b.response_overdue) - Number(a.response_overdue)
       || Number(b.priority_score || 0) - Number(a.priority_score || 0))
     .slice(0, 5);
   return shell(staticMarkup("overview-layout",
@@ -786,7 +784,7 @@ async function loadOperatorEvidence() {
 function approvalsView() {
   const evidence = state.approvals;
   return shell(`
-    ${pageHeader("Approvals", "Unexpired pending approval records from AIMS. Decisions remain in verified conversation context.",
+    ${pageHeader("Approvals", "Unexpired approvals. Decide in the verified conversation.",
       '<button class="button secondary" data-action="refresh-operator-evidence">Refresh approvals</button>')}
     ${state.approvalsError ? `<p role="alert">${escapeHtml(state.approvalsError)} No decision state inferred.</p>`
       : !evidence ? '<p role="status">Checking pending approvals…</p>'
@@ -824,7 +822,7 @@ function contactsView() {
       canEdit ? `<button class="button primary" type="submit" ${state.contactBusy ? "disabled" : ""}>Save changes</button>` : "")}
   ` : state.contactBusy ? `<section class="panel contact-editor" role="status" aria-live="polite" aria-busy="true"><p class="muted">Loading contact…</p></section>` : "";
   return shell(`
-    ${pageHeader("Contacts", "Edit contact details without breaking the conversation history anchored to each record.")}
+    ${pageHeader("Contacts", "Manage contacts; conversation history stays linked.")}
     ${editor}
     <section class="panel contacts-panel">
       <div class="contact-grid">
@@ -842,18 +840,24 @@ function contactsView() {
   `);
 }
 
+function workflowRows(rows) {
+  const row = item => staticMarkup("workflow-row", escapeHtml(titleCase(item.workflow_key)), statusPill(item.status),
+    escapeHtml(item.count), escapeHtml(formatDateTime(item.last_updated_at)), escapeHtml(formatDateTime(item.next_action_at)));
+  const completed = rows.filter(item => statusSignal(item.status) === "green");
+  const current = rows.filter(item => statusSignal(item.status) !== "green")
+    .sort((a,b) => ["red","amber","neutral","info"].indexOf(statusSignal(a.status)) - ["red","amber","neutral","info"].indexOf(statusSignal(b.status)));
+  return current.map(row).join("") + (completed.length ? staticMarkup("workflow-completed", completed.length, completed.map(row).join("")) : "")
+    || emptyState("No workflow runs recorded", "No execution records returned by AIMS.");
+}
+
 function workflowsView() {
   const evidence = state.workflows;
   return shell(`
-    ${pageHeader("Workflows", "Recorded AIMS workflow run states, not conversation assignment counts.",
+    ${pageHeader("Workflows", "Execution records, not conversation assignments.",
       '<button class="button secondary" data-action="refresh-operator-evidence">Refresh workflows</button>')}
     ${state.workflowsError ? `<p role="alert">${escapeHtml(state.workflowsError)} Workflow evidence unavailable.</p>`
       : !evidence ? '<p role="status">Checking recorded workflows…</p>' : `<p class="muted">Observed ${escapeHtml(formatDateTime(evidence.observedAt))}</p>
-      <div class="workflow-grid">${evidence.workflows.map(row => `<article class="workflow-card">
-      <h3>${escapeHtml(titleCase(row.workflow_key))}</h3><p>${statusPill(row.status)} · ${escapeHtml(row.count)} recorded runs</p>
-      <small>Last updated ${escapeHtml(formatDateTime(row.last_updated_at))}
-      · Next recorded action ${escapeHtml(formatDateTime(row.next_action_at))}</small></article>`).join("")
-      || emptyState("No workflow runs recorded", "No execution records returned by AIMS.")}</div>`}
+      ${workflowRows(evidence.workflows)}`}
   `);
 }
 
@@ -1121,13 +1125,17 @@ function analyticsView() {
     ${staticMarkup("analytics-period", escapeHtml(formatDateTime(metrics.period?.from)),
       escapeHtml(formatDateTime(metrics.period?.to)), escapeHtml(formatDateTime(state.metricsLoadedAt)))}
     ${staticMarkup("metric-grid",
+      summaryCard("Quarantine events", metrics.failureCount, "This window", !state.metricsError && metrics.failureCount > 0 ? "red" : "neutral"),
       summaryCard("Conversation volume", metrics.conversations, "Window", "blue"),
       summaryCard("Average first response", metrics.averageMinutes === null ? "–" : `${metrics.averageMinutes.toFixed(1)}m`, `${metrics.measured} measured`, "cyan"),
       summaryCard("Resolved conversations", metrics.resolved, "Created this window", "green"),
-      summaryCard("Quarantine events", metrics.failureCount, "This window", !state.metricsError && metrics.failureCount > 0 ? "red" : "neutral"),
       summaryCard("Sent autonomously", metrics.autoSent ?? "–", "Decision outcomes", "green"),
       summaryCard("Held for review", metrics.held ?? "–", "Pending and undecided excluded", "blue"))}
     <div class="evidence-stack">
+    ${staticMarkup("worker-health", escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown")),
+      escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt)),
+      (metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}): ${escapeHtml(titleCase(worker.status))}</li>`).join(""),
+      metrics.workerHealth?.overall === "healthy" && metrics.workerHealth.workers.every(worker => worker.status === "healthy") ? "" : "open")}
     ${staticMarkup("analytics-volume", metrics.channels.map(({ channel, count }) => `<div>
       <span>${escapeHtml(channelLabel(channel))}</span><div><i style="width:${Math.round((count / maximum) * 100)}%"></i></div><b>${count}</b>
     </div>`).join("") || '<p>No conversations in this reporting window.</p>')}
@@ -1138,9 +1146,7 @@ function analyticsView() {
       metrics.newsletterRequests
         ? countList(Object.entries(metrics.newsletterRequests).map(([outcome, count]) => ({ outcome, count })), (row) => titleCase(row.outcome))
         : '<p>Request counters unavailable.</p>')}
-    ${staticMarkup("worker-health", escapeHtml(titleCase(metrics.workerHealth?.overall || "unknown")),
-      escapeHtml(formatDateTime(metrics.workerHealth?.checkedAt)),
-      (metrics.workerHealth?.workers || []).map((worker) => `<li>${escapeHtml(titleCase(worker.category))} (${escapeHtml(worker.key)}): ${escapeHtml(titleCase(worker.status))}</li>`).join(""))}
+
     </div>
   `);
 }
@@ -1187,8 +1193,8 @@ function intelligenceView() {
     ${state.metricsLoading ? '<p role="status">Loading evidence…</p>' : ""}
     ${state.metricsError ? `<p role="alert">${escapeHtml(state.metricsError)}</p>` : ""}
     <div class="evidence-stack">
+    ${intelligenceBreakerPanel()}${intelligenceCompetencePanel()}${shadowPanel}${selfModelPanel}
     ${staticMarkup(digestTemplate, digestMessage, ...digestValues)}
-    ${selfModelPanel}${shadowPanel}${intelligenceBreakerPanel()}${intelligenceCompetencePanel()}
     ${intelligenceObservationsPanel()}${intelligenceLessonsPanel()}${outreachReplyShadowPanel()}
     </div>
   `);
@@ -1584,8 +1590,7 @@ function outreachView() {
   const show = (value) => value === null || value === undefined || value === "" ? "Unavailable" : String(value);
   const campaigns = Array.isArray(overview?.campaigns) ? overview.campaigns : null;
   const occurrences = Array.isArray(overview?.occurrences) ? overview.occurrences : null;
-  const card = (title, value, note) => `<article class="summary-card"><span>${escapeHtml(title)}</span>`
-    + `<strong>${escapeHtml(value)}</strong><small>${escapeHtml(note)}</small></article>`;
+  const card = (title, value, note) => staticMarkup("summary-cell", "neutral", escapeHtml(title), escapeHtml(value), escapeHtml(note));
   const field = (label, value) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
   const campaignTable = campaigns?.length ? `<div class="table-wrap"><table>
     ${staticMarkup("outreach-campaign-table-head")}<tbody>
@@ -1700,6 +1705,7 @@ function render() {
   const noticeScroll = root.querySelector(".notification-list")?.scrollTop || 0;
   const navSelector = ".embedded-nav-scroll, .embedded-inbox-subnav-scroll";
   const navScroll = [...root.querySelectorAll(navSelector)].map(el => el.scrollLeft);
+  const evidenceOpen = sameView ? [...root.querySelectorAll(".evidence-history[open]")].map(el => el.id) : [];
   const legendOpen = sameView && root.querySelector(".comms-indicator-key")?.open;
   renderedView = state.view;
   normaliseFiltersForView();
@@ -1744,6 +1750,7 @@ function render() {
   }
   if (sameView) window.scrollTo({ top: priorScroll, behavior: "instant" });
   root.querySelectorAll(navSelector).forEach((scroller, i) => keepActiveTabVisible(scroller, navScroll[i]));
+  for (const id of evidenceOpen) { const section = document.getElementById(id); if (section) section.open = true; }
   const noticeList = root.querySelector(".notification-list");
   if (noticeList) noticeList.scrollTop = noticeScroll;
   const key = root.querySelector(".comms-indicator-key");
