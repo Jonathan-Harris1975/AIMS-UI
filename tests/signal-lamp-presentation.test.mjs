@@ -76,3 +76,13 @@ test('shared legend uses the exact same renderer on unified and social queues', 
   assert.doesNotMatch(template, /data-active=/);
   assert.match(template, /Unlit lenses are informational or unknown/);
 });
+
+test('console lenses are circular, bright and keep forced-colours support', () => {
+  assert.match(css, /\.signal-lamp \{[\s\S]*?border-radius: 999px;/);
+  assert.match(css, /\.signal-lamp > span \{[\s\S]*?border-radius: 50%;/);
+  assert.match(css, /\.signal-lamp > span\[data-active="true"\] \{[^}]*box-shadow: 0 0 5px currentColor/);
+  for (const [tone, colour] of [['red', '#ff5267'], ['amber', '#ffcf32'], ['green', '#36e78c']]) {
+    assert.ok(css.includes('.signal-lamp.signal-' + tone + ' { color: ' + colour + '; }'));
+  }
+  assert.match(css, /@media \(forced-colors: active\) \{[\s\S]*?box-shadow: none/);
+});
