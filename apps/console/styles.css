@@ -634,19 +634,22 @@ a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visib
 /* Three fixed lenses evoke studio hardware. Only actionable or verified states light up. */
 .signal-lamp {
   display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto;
-  padding: 3px; border: 1px solid var(--aims-border-strong); border-radius: var(--aims-radius-sm);
+  padding: 3px; border: 1px solid var(--aims-border-strong); border-radius: 999px;
   background: var(--aims-bg); vertical-align: middle; line-height: 1;
 }
 .signal-lamp > span {
-  display: block; width: 8px; height: 8px; flex: 0 0 8px;
-  box-sizing: border-box; border-radius: 2px; background: var(--aims-surface-overlay);
+  display: block; width: 9px; height: 9px; flex: 0 0 9px;
+  box-sizing: border-box; border-radius: 50%; background: var(--aims-surface-overlay);
   border: 1px solid var(--aims-border-strong);
 }
-.signal-lamp > span[data-active="true"] { background: currentColor; border-color: currentColor; }
+.signal-lamp > span[data-active="true"] { background: currentColor; border-color: currentColor; box-shadow: 0 0 5px currentColor; }
+.signal-lamp.signal-red { color: #ff5267; }
+.signal-lamp.signal-amber { color: #ffcf32; }
+.signal-lamp.signal-green { color: #36e78c; }
 @media (forced-colors: active) {
   .signal-lamp { border-color: CanvasText; background: Canvas; }
   .signal-lamp > span { border-color: GrayText; background: Canvas; }
-  .signal-lamp > span[data-active="true"] { background: CanvasText; border-color: CanvasText; outline: 1px solid CanvasText; }
+  .signal-lamp > span[data-active="true"] { background: CanvasText; border-color: CanvasText; outline: 1px solid CanvasText; box-shadow: none; }
 }
 
 .signal-red { color: var(--aims-danger); }
