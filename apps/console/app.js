@@ -2001,13 +2001,13 @@ function openSidebar() {
   state.notificationOpen = false;
   state.sidebarOpen = true;
   render();
-  root.querySelector("#aims-sidebar-close")?.focus({ preventScroll: true });
+  root.querySelector("#aims-sidebar-close")?.focus();
 }
 
 function closeSidebar() {
   state.sidebarOpen = false;
   render();
-  root.querySelector("#aims-sidebar-open")?.focus({ preventScroll: true });
+  root.querySelector("#aims-sidebar-open")?.focus();
 }
 
 function toggleNotifications(sourceButton = null) {
