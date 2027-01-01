@@ -15,16 +15,16 @@ const trapEnd = app.indexOf('  if ((event.metaKey || event.ctrlKey)', trapStart)
 const simulateTab = new Function('root', 'document', 'state', 'getComputedStyle', 'event',
   app.slice(trapStart, trapEnd))
 const openSource = app.slice(app.indexOf('function openSidebar()'), app.indexOf('function closeSidebar()'))
-const simulateOpen = new Function('root', 'state', 'render', openSource + '\nopenSidebar();')
+const simulateOpen = new Function('document', 'state', 'render', openSource + '\nopenSidebar();')
 const closeSource = app.slice(app.indexOf('function closeSidebar()'), app.indexOf('function toggleNotifications('))
-const simulateClose = new Function('root', 'state', 'render', closeSource + '\ncloseSidebar();')
+const simulateClose = new Function('document', 'state', 'render', closeSource + '\ncloseSidebar();')
 
 function fixture() {
   const document = { activeElement: null, getElementById: id => Object.values(current).find(item => item.id === id) }
   const state = { sidebarOpen: false }
   function control(key, overrides = {}) {
     return {
-      key, id: key === 'search' ? 'global-search' : key === 'scrim' ? '' : 'aims-sidebar-' + (key === 'menu' ? 'open' : key.replace('view:', '')),
+      key, id: key === 'search' ? 'global-search' : key === 'scrim' ? '' : 'n-' + (key === 'menu' ? 'open' : key.replace('view:', '')),
       tabIndex: 0, visible: true,
       dataset: key.startsWith('view:') ? { view: key.slice(5) } : ['scrim', 'close'].includes(key) ? { action: 'close-sidebar' }
         : key === 'menu' ? { action: 'open-sidebar' } : {},
@@ -45,8 +45,8 @@ function fixture() {
   const root = {
     contains: item => Object.values(current).includes(item),
     querySelector: selector => {
-      if (selector === '#aims-sidebar-open') return current.menu
-      if (selector === '#aims-sidebar-close') return current.close
+      if (selector === '#n-open') return current.menu
+      if (selector === '#n-close') return current.close
       if (selector === '[data-action="close-sidebar"]') return current.scrim
       if (selector === '#aims-sidebar') {
         const items = [current.close, current.dashboard, current.settings, current.hidden, current.invisible,
@@ -73,7 +73,7 @@ function fixture() {
 test('initial modal render focuses actual drawer Close, never duplicate-labelled scrim', () => {
   const f = fixture()
   f.current().menu.focus()
-  simulateOpen(f.root, f.state, f.render)
+  simulateOpen(f.document, f.state, f.render)
   assert.equal(f.state.sidebarOpen, true)
   assert.equal(f.document.activeElement, f.current().close)
   assert.notEqual(f.document.activeElement, f.current().scrim)
@@ -102,7 +102,7 @@ test('Tab and reverse Tab wrap only inside the current drawer; close restores tr
   assert.equal(f.document.activeElement, f.current().close)
   assert.equal(f.tab(true), true)
   assert.equal(f.document.activeElement, f.current().home)
-  simulateClose(f.root, f.state, f.render)
+  simulateClose(f.document, f.state, f.render)
   assert.equal(f.state.sidebarOpen, false)
   assert.equal(f.document.activeElement, f.current().menu)
   f.render()
@@ -122,12 +122,15 @@ test('background desktop render preserves main search focus without opening or t
 
 
 test('actual drawer templates expose stable unique IDs and leave scrim outside focus identity', () => {
-  for (const id of ['aims-sidebar-close', 'aims-sidebar-open', 'aims-sidebar-inbox', 'aims-sidebar-home']) {
+  for (const id of ['n-close', 'n-open', 'n-inbox', 'n-home']) {
     assert.equal([...html.matchAll(new RegExp('id="' + id + '"', 'g'))].length, 1)
   }
   assert.match(html, /<button class="scrim"[^>]*tabindex="-1"/)
-  assert.doesNotMatch(html, /<button class="scrim"[^>]*id="aims-sidebar-close"/)
-  assert.match(app, /id="aims-sidebar-\$\{key\}"/)
-  assert.match(app, /id="aims-sidebar-\$\{subKey\}"/)
+  assert.doesNotMatch(html, /<button class="scrim"[^>]*id="n-close"/)
+  for (const name of ['sidebar-item', 'sidebar-subitem']) {
+    const template = html.match(new RegExp('<template id="' + name + '">([\\s\\S]*?)</template>'))?.[1]
+    assert.match(template || '', /data-view="\{\{1\}\}" id="n-\{\{1\}\}"/)
+    assert.ok(app.includes('staticMarkup("' + name + '"'))
+  }
   assert.match(app, /const focusId = active\?\.id;/)
 })

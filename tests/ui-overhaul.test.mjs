@@ -137,9 +137,14 @@ test('operator overview does not claim healthy or empty state on failed refresh'
 
 test('embedded icon navigation retains accessible names on mobile', async () => {
   const app = await readFile(new URL('../apps/console/app.js', import.meta.url), 'utf8')
-  assert.match(app, /data-view="\$\{key\}" aria-label="\$\{escapeHtml\(label\)\}"/)
-  assert.match(app, /data-view="\$\{subKey\}" aria-label="\$\{escapeHtml\(subLabel\)\}"/)
-  assert.match(await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8'), /Ctrl \/ ⌘ K/)
+  const html = await readFile(new URL('../apps/console/index.html', import.meta.url), 'utf8')
+  for (const name of ['embedded-nav-button', 'embedded-subnav-button']) {
+    const template = html.match(new RegExp('<template id="' + name + '">([\\s\\S]*?)</template>'))?.[1]
+    assert.match(template || '', /data-view="\{\{1\}\}" aria-label="\{\{2\}\}"/)
+  }
+  assert.match(app, /staticMarkup\("embedded-nav-button",[\s\S]{0,200}key, escapeHtml\(label\)/)
+  assert.match(app, /staticMarkup\("embedded-subnav-button",[\s\S]{0,200}subKey, escapeHtml\(subLabel\)/)
+  assert.match(html, /Ctrl \/ ⌘ K/)
 })
 
 test('mobile navigation isolates background and contains keyboard focus', async () => {
@@ -350,7 +355,7 @@ test('embedded mobile navigation keeps icon buttons available instead of selecto
   assert.doesNotMatch(html, /embedded-workspace-select|embedded-view-select/)
   assert.doesNotMatch(styles, /embedded-workspace-select/)
   assert.match(html, /<div class="embedded-nav-scroll">/)
-  assert.match(app, /<div class="embedded-inbox-subnav-scroll">/)
+  assert.match(html, /<div class="embedded-inbox-subnav-scroll">/)
   assert.match(styles, /\.embedded-nav-scroll, \.embedded-inbox-subnav-scroll \{ display: flex;/)
   assert.doesNotMatch(styles, /\.layout\.embedded \.embedded-nav-scroll,\s*\.layout\.embedded \.embedded-inbox-subnav-scroll\s*\{[^}]*display:\s*none/)
   assert.match(html, /<button class="embedded-notification-button"/)
