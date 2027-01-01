@@ -228,7 +228,7 @@
   </template>
   <template id="sidebar-identity">
 <div class="sidebar-footer">
-<a class="hive-home-link" href="{{0}}" aria-label="Return to HIVE">{{1}}<span>Back to HIVE</span></a>
+<a class="hive-home-link" href="{{0}}" aria-label="Return to HIVE" id="n-home">{{1}}<span>Back to HIVE</span></a>
 <div class="service-card" title="{{2}}">
 {{3}}
 <div>
@@ -436,7 +436,7 @@
 <div class="brand">
 <div class="brand-mark"><span>A</span></div>
 <div><strong>AIMS</strong><small>Comms Hub</small></div>
-<button class="icon-button mobile-only" data-action="close-sidebar" aria-label="Close navigation">{{0}}</button>
+<button class="icon-button mobile-only" data-action="close-sidebar" aria-label="Close navigation" id="n-close">{{0}}</button>
 </div>
   </template>
   <template id="shell-search">
@@ -477,7 +477,7 @@
   </dialog>
   <script type="module" src="./app.js"></script>
   <template id="console-topbar"><header class="topbar">
-<button class="icon-button mobile-only aims-menu-trigger" data-action="open-sidebar"
+<button class="icon-button mobile-only aims-menu-trigger" data-action="open-sidebar" id="n-open"
             aria-label="Open AIMS navigation" aria-expanded="{{0}}" aria-controls="aims-sidebar">
             {{1}}
 </button>
@@ -601,9 +601,19 @@
 </button>
   </template>
   <template id="nav-group-heading"><p class="nav-group-heading">{{0}}</p></template>
+  <template id="sidebar-subitem">
+<button class="nav-subitem {{0}}" data-view="{{1}}" id="n-{{1}}" data-slot-2="">
+  {{3}}<span>{{4}}</span>
+</button>
+  </template>
+  <template id="sidebar-item">
+<button class="nav-item {{0}}" data-view="{{1}}" id="n-{{1}}" data-slot-2="">
+  {{3}}<span>{{4}}</span>{{5}}
+</button>
+  </template>
   <template id="sidebar-navigation">
 <div class="nav-group {{0}}">
-<button class="nav-item {{1}}" data-view="inbox"
+<button class="nav-item {{1}}" data-view="inbox" id="n-inbox"
                 aria-expanded="{{2}}"
                  data-slot-3="" >
                 {{4}}<span>{{5}}</span><span class="nav-group-chevron">{{6}}</span>
@@ -613,6 +623,21 @@
 </div>
 </div>
           </template>
+  <template id="embedded-nav-button">
+<button class="embedded-nav-item {{0}}" data-view="{{1}}" aria-label="{{2}}" data-slot-3="">
+  {{4}}<span>{{2}}</span>{{5}}
+</button>
+  </template>
+  <template id="embedded-subnav-button">
+<button class="embedded-inbox-subnav-item {{0}}" data-view="{{1}}" aria-label="{{2}}" data-slot-3="">
+  {{4}}<span>{{2}}</span>
+</button>
+  </template>
+  <template id="embedded-inbox-subnav">
+<nav class="embedded-inbox-subnav" aria-label="Unified inbox sections">
+  <div class="embedded-inbox-subnav-scroll">{{0}}</div>
+</nav>
+  </template>
   <template id="embedded-navigation">
 <nav class="embedded-nav" aria-label="Communications sections">
 <div class="embedded-nav-scroll">

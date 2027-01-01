@@ -382,16 +382,11 @@ function shell(content) {
       icon,
       escapeHtml(label),
       icons.chevronDown,
-      inboxSubItems.slice(1).map(([subKey, subLabel, subIcon]) => `
-<button class="nav-subitem ${activeInboxSubView() === subKey ? "active" : ""}" data-view="${subKey}" ${activeInboxSubView() === subKey ? 'aria-current="page"' : ""}>
-                    ${subIcon}<span>${escapeHtml(subLabel)}</span>
-</button>
-                `).join("")) : `
-<button class="nav-item ${state.view === key ? "active" : ""}" data-view="${key}" ${state.view === key ? 'aria-current="page"' : ""}>
-              ${icon}<span>${escapeHtml(label)}</span>
-              ${key === "approvals" && state.approvals?.total ? `<b>${state.approvals.total}</b>` : ""}
-</button>
-          `)).join(""),
+      inboxSubItems.slice(1).map(([subKey, subLabel, subIcon]) => staticMarkup("sidebar-subitem",
+        activeInboxSubView() === subKey ? "active" : "", subKey,
+        activeInboxSubView() === subKey ? 'aria-current="page"' : "", subIcon, escapeHtml(subLabel))).join("")) : staticMarkup("sidebar-item",
+      state.view === key ? "active" : "", key, state.view === key ? 'aria-current="page"' : "",
+      icon, escapeHtml(label), key === "approvals" && state.approvals?.total ? `<b>${state.approvals.total}</b>` : ""))).join(""),
     staticMarkup("sidebar-identity",
           escapeHtml(config.hiveHomeUrl),
           icons.home,
@@ -403,35 +398,21 @@ function shell(content) {
           escapeHtml(titleCase(identity.role || "read_only"))),
     state.sidebarOpen ? "inert" : "",
     config.embedded ? staticMarkup("embedded-navigation",
-      navItems.map(([key, label, icon]) => `
-<button
-                class="embedded-nav-item ${key === "inbox" ? (isInboxFamilyView() ? "active" : "") : (state.view === key ? "active" : "")}"
-                data-view="${key}" aria-label="${escapeHtml(label)}"
-                ${(key === "inbox" ? state.view === "inbox" : state.view === key) ? 'aria-current="page"' : ""}>
-                ${icon}<span>${escapeHtml(label)}</span>
-                ${key === "approvals" && state.approvals?.total ? `<b>${state.approvals.total}</b>` : ""}
-</button>
-            `).join(""),
+      navItems.map(([key, label, icon]) => staticMarkup("embedded-nav-button",
+        (key === "inbox" ? isInboxFamilyView() : state.view === key) ? "active" : "", key, escapeHtml(label),
+        (key === "inbox" ? state.view === "inbox" : state.view === key) ? 'aria-current="page"' : "",
+        icon, key === "approvals" && state.approvals?.total ? `<b>${state.approvals.total}</b>` : "")).join(""),
       state.notificationOpen,
       icons.bell,
       unread ? "" : "hidden",
       unread || "",
-      isInboxFamilyView() ? `
-<nav class="embedded-inbox-subnav" aria-label="Unified inbox sections">
-<div class="embedded-inbox-subnav-scroll">
-              ${inboxSubItems.map(([subKey, subLabel, subIcon]) => `
-<button class="embedded-inbox-subnav-item ${activeInboxSubView() === subKey ? "active" : ""}"
-                  data-view="${subKey}" aria-label="${escapeHtml(subLabel)}" ${activeInboxSubView() === subKey ? 'aria-current="page"' : ""}>
-                  ${subIcon}<span>${escapeHtml(subLabel)}</span>
-</button>
-              `).join("")}
-</div>
-</nav>
-        ` : "") : `
-${staticMarkup("console-topbar", state.sidebarOpen, icons.menu, escapeHtml(config.productName),
-      escapeHtml(titleCase(state.view)), staticMarkup("shell-search", icons.search, escapeHtml(state.search)),
-      state.notificationOpen, icons.bell, unread ? "" : "hidden", unread || "")}
-        `,
+      isInboxFamilyView() ? staticMarkup("embedded-inbox-subnav",
+        inboxSubItems.map(([subKey, subLabel, subIcon]) => staticMarkup("embedded-subnav-button",
+          activeInboxSubView() === subKey ? "active" : "", subKey, escapeHtml(subLabel),
+          activeInboxSubView() === subKey ? 'aria-current="page"' : "", subIcon)).join("")) : "")
+      : staticMarkup("console-topbar", state.sidebarOpen, icons.menu, escapeHtml(config.productName),
+        escapeHtml(titleCase(state.view)), staticMarkup("shell-search", icons.search, escapeHtml(state.search)),
+        state.notificationOpen, icons.bell, unread ? "" : "hidden", unread || ""),
     state.error && state.bootstrap ? staticMarkup("shell-snapshot-warning", escapeHtml(state.error.message || "Check the live gateway.")) : "",
     content,
     notificationPanel(),
@@ -1999,13 +1980,13 @@ function openSidebar() {
   state.notificationOpen = false;
   state.sidebarOpen = true;
   render();
-  focusAfterRender('[data-action="close-sidebar"]');
+  document.getElementById("n-close")?.focus();
 }
 
 function closeSidebar() {
   state.sidebarOpen = false;
   render();
-  focusAfterRender('[data-action="open-sidebar"]');
+  document.getElementById("n-open")?.focus();
 }
 
 function toggleNotifications(sourceButton = null) {

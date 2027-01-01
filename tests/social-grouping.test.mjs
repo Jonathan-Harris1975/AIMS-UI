@@ -27,7 +27,7 @@ test("embedded and sidebar navigation expose specialist social queues beneath Un
 
   const html = await readFile(new URL("../apps/console/index.html", import.meta.url), "utf8");
   assert.match(html, /class="nav-submenu" aria-label="Unified inbox sections"/);
-  assert.match(app, /class="embedded-inbox-subnav" aria-label="Unified inbox sections"/);
+  assert.match(html, /class="embedded-inbox-subnav" aria-label="Unified inbox sections"/);
   assert.match(app, /inboxSubItems\.slice\(1\)/);
   assert.match(app, /inboxSubItems\.map/);
   assert.match(app, /isInboxFamilyView\(\)/);
