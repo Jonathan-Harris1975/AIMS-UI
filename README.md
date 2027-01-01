@@ -96,7 +96,10 @@ Non-secret production values are defined in `wrangler.toml`; secrets are configu
 
 | Name | Type | Purpose |
 |---|---|---|
-| `AIMS_API_BASE_URL` | variable | AIMS backend origin |
+| `AIMS_API_BASE_URL` | variable | Legacy AIMS origin for staging only; unused when SAGE ingress is selected |
+| `AIMS_SAGE_INGRESS_ENABLED` | variable | Default unset/false; true only after private route acceptance. Selected mode fails closed without direct fallback. |
+| `AIMS_SAGE` | service binding | Route-less `aims-sage` Worker |
+| `AIMS_UI_SAGE_BINDING_TOKEN` | secret | Dedicated server-only AIMS-UI ingress authority, distinct from existing application credentials |
 | `CONSOLE_ALLOWED_ORIGINS` | variable | exact browser origins allowed to use console routes |
 | `WIDGET_ALLOWED_ORIGINS` | variable | exact website origins allowed to create widget sessions |
 | `WIDGET_ALLOWED_SITE_IDS` | variable | site IDs accepted by the public widget |

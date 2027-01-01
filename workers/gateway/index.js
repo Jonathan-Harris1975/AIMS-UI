@@ -1,5 +1,35 @@
 import { AIMS_UI_BUILD_BRANCH, AIMS_UI_BUILD_SHA } from "./build-meta.js";
 
+// The route-less SAGE role is authoritative for exact method, route and query.
+const AIMS_SAGE_ORIGIN = "https://aims.sage.binding.internal/ingress/aims/ui";
+function aimsTransport(env = {}, legacyFetch = fetch) {
+  const flag = env.AIMS_SAGE_INGRESS_ENABLED;
+  if (flag === undefined || flag === "false") return {
+    base: normalise(env.AIMS_API_BASE_URL).replace(/\/+$/, ""), fetcher: legacyFetch,
+  };
+  const token = env.AIMS_UI_SAGE_BINDING_TOKEN, binding = env.AIMS_SAGE;
+  const configured = flag === "true" && typeof binding?.fetch === "function" && typeof token === "string" &&
+    /^[A-Za-z0-9_-]{43,128}$/.test(token) && Object.values(env).filter(value => typeof value === "string" && value.trim() === token).length === 1;
+  return {
+    base: configured ? AIMS_SAGE_ORIGIN : "",
+    fetcher: async (input, init) => {
+      if (!configured || !input.startsWith(AIMS_SAGE_ORIGIN + "/")) throw new Error("SAGE AIMS ingress unavailable");
+      // Every caller constructs its own trusted, narrow header set. Never
+      // accept a client-supplied binding token; SAGE checks all route authority.
+      const headers = new Headers(init.headers);
+      headers.set("x-sage-aims-ui-binding-token", token);
+      const response = await binding.fetch(new Request(input, {
+        ...init, headers, redirect: "manual", duplex: "half",
+      }));
+      if (response.status >= 300 && response.status < 400) {
+        await response.body?.cancel().catch(() => {});
+        throw new Error("SAGE AIMS ingress unavailable");
+      }
+      return response;
+    },
+  };
+}
+
 const encoder = new TextEncoder();
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const MAX_MESSAGE_LENGTH = 4000;
@@ -95,10 +125,6 @@ function normalise(value) {
   return String(value ?? "").trim();
 }
 
-function baseUrl(value) {
-  return normalise(value).replace(/\/+$/, "");
-}
-
 export function isCogniPalIntakePath(pathname, method = "POST") {
   if (String(method || "").toUpperCase() !== "POST") return false;
   const path = String(pathname || "").replace(/\/+$/, "").toLowerCase();
@@ -129,8 +155,9 @@ export async function proxyCogniPalIntake(request, env, url = new URL(request.ur
   if (!isCogniPalIntakePath(url.pathname, request.method)) {
     throw Object.assign(new Error("CogniPal intake proxy path is invalid."), { status: 404, code: "not_found" });
   }
-  const upstreamBase = baseUrl(env?.AIMS_API_BASE_URL);
-  if (!upstreamBase) throw configurationError("aims_api_base_url_unconfigured", "AIMS_API_BASE_URL is not configured.");
+  const transport = aimsTransport(env, fetchImpl);
+  const upstreamBase = transport.base;
+  if (!upstreamBase) throw configurationError("aims_api_base_url_unconfigured", "AIMS upstream transport is not configured.");
 
   for (const name of ["x-coginpal-timestamp", "x-coginpal-nonce", "x-coginpal-signature"]) {
     if (!normalise(request.headers.get(name))) {
@@ -142,7 +169,7 @@ export async function proxyCogniPalIntake(request, env, url = new URL(request.ur
   const startedAt = Date.now();
   let response;
   try {
-    response = await fetchImpl(target, {
+    response = await transport.fetcher(target, {
       method: "POST",
       headers: forwardedCogniPalHeaders(request),
       body: rawBody,
@@ -207,7 +234,9 @@ const REQUIRED_READINESS_KEYS = Object.freeze([...CORE_READINESS_KEYS, ...WIDGET
 
 export function gatewayConfigurationStatus(env = {}) {
   const status = {
-    aimsApiBaseUrl: Boolean(baseUrl(env.AIMS_API_BASE_URL)),
+    // Compatibility readiness key: asserts the selected transport is configured,
+    // not that a public backend URL is present in SAGE mode.
+    aimsApiBaseUrl: Boolean(aimsTransport(env).base),
     aimsApiKey: Boolean(normalise(env.AIMS_API_KEY)),
     delegationSecret: Boolean(normalise(env.COMMS_HUB_RBAC_DELEGATION_SECRET)),
     hiveHandoffSecret: Boolean(normalise(env.HIVE_COMMS_HANDOFF_SECRET)),
@@ -289,10 +318,11 @@ function isJsonResponse(response) {
 }
 
 export async function probeAimsUpstream(env, { fetchImpl = fetch, timeoutMs = 5_000 } = {}) {
-  const aimsBase = baseUrl(env?.AIMS_API_BASE_URL);
+  const transport = aimsTransport(env, fetchImpl);
+  const aimsBase = transport.base;
   if (!aimsBase) return { ok: false, status: null };
   try {
-    const response = await fetchWithTimeout(fetchImpl, `${aimsBase}/comms-hub/health`, {
+    const response = await fetchWithTimeout(transport.fetcher, `${aimsBase}/comms-hub/health`, {
       method: "GET",
       headers: { accept: "application/json", "x-aims-ui-probe": "readiness" },
       redirect: "manual",
@@ -566,8 +596,9 @@ export function mapAimsWidgetMessages(messages = []) {
 }
 
 export async function syncAimsWidgetConversation({ sessionId, visitorId, websiteId, after }, env, { fetchImpl = fetch } = {}) {
-  const upstreamBase = baseUrl(env?.AIMS_API_BASE_URL);
-  if (!upstreamBase) throw configurationError("aims_api_base_url_unconfigured", "AIMS_API_BASE_URL is not configured.");
+  const transport = aimsTransport(env, fetchImpl);
+  const upstreamBase = transport.base;
+  if (!upstreamBase) throw configurationError("aims_api_base_url_unconfigured", "AIMS upstream transport is not configured.");
   if (!cogniPalWebhookSecret(env)) {
     throw configurationError("cognipal_webhook_secret_unconfigured", "COGNIPAL_WEBHOOK_SECRET is not configured.");
   }
@@ -578,7 +609,7 @@ export async function syncAimsWidgetConversation({ sessionId, visitorId, website
   const signature = await cogniPalWebhookSignature({ timestamp, nonce, rawBody }, cogniPalWebhookSecret(env));
   let response;
   try {
-    response = await fetchWithTimeout(fetchImpl, `${upstreamBase}/comms-hub/intake/chat/sync`, {
+    response = await fetchWithTimeout(transport.fetcher, `${upstreamBase}/comms-hub/intake/chat/sync`, {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -669,7 +700,8 @@ async function deliverVisitorMessage({
   currentErrorCode = null,
   fetchImpl = fetch,
 }) {
-  if (!baseUrl(env.AIMS_API_BASE_URL)) throw configurationError("aims_api_base_url_unconfigured", "AIMS_API_BASE_URL is not configured.");
+  const transport = aimsTransport(env, fetchImpl);
+  if (!transport.base) throw configurationError("aims_api_base_url_unconfigured", "AIMS upstream transport is not configured.");
   if (!cogniPalWebhookSecret(env)) {
     throw configurationError("cognipal_webhook_secret_unconfigured", "COGNIPAL_WEBHOOK_SECRET is not configured.");
   }
@@ -685,7 +717,7 @@ async function deliverVisitorMessage({
   const signature = await cogniPalWebhookSignature({ timestamp, nonce, rawBody: webhook }, cogniPalWebhookSecret(env));
   let response;
   try {
-    response = await fetchWithTimeout(fetchImpl, `${baseUrl(env.AIMS_API_BASE_URL)}/comms-hub/intake/chat`, {
+    response = await fetchWithTimeout(transport.fetcher, `${transport.base}/comms-hub/intake/chat`, {
       method: "POST",
       headers: {
         accept: "application/json",
@@ -940,8 +972,9 @@ async function proxyConsole(request, env, url) {
   if (!targetPath) return withCors(json({ error: "console_path_denied", message: "This AIMS route is not available to the console." }, { status: 403 }), origin, { credentials: true });
   const outreachMutation = targetPath.startsWith("/outreach/") && !["GET","HEAD"].includes(request.method);
 
-  const aimsBase = baseUrl(env.AIMS_API_BASE_URL);
-  if (!aimsBase) throw configurationError("aims_api_base_url_unconfigured", "AIMS_API_BASE_URL is not configured.");
+  const transport = aimsTransport(env);
+  const aimsBase = transport.base;
+  if (!aimsBase) throw configurationError("aims_api_base_url_unconfigured", "AIMS upstream transport is not configured.");
   if (!normalise(env.AIMS_API_KEY)) throw configurationError("aims_api_key_unconfigured", "AIMS_API_KEY is not configured.");
   if (!normalise(env.COMMS_HUB_RBAC_DELEGATION_SECRET)) {
     throw configurationError("delegation_secret_unconfigured", "COMMS_HUB_RBAC_DELEGATION_SECRET is not configured.");
@@ -975,7 +1008,7 @@ async function proxyConsole(request, env, url) {
   let fetchError = null;
   for (let attempt = 1; attempt <= maximumAttempts; attempt += 1) {
     try {
-      response = await fetchWithTimeout(fetch, target, {
+      response = await fetchWithTimeout(transport.fetcher, target, {
         method: request.method,
         headers,
         body: safeToRetry ? undefined : request.body,
