@@ -16,6 +16,7 @@ test("production console bundles internal modules into one browser module", asyn
   assert.doesNotMatch(bundle, /^\s*import\s/m);
   assert.doesNotMatch(bundle, /^\s*export\s/m);
   assert.match(bundle, /class AimsCommsClient/);
+  assert.doesNotMatch(bundle.slice(bundle.indexOf("class AimsCommsClient"),bundle.indexOf("const client = new AimsCommsClient")), /tokenProvider/);
   assert.match(bundle, /workspace\(conversationId\)/);
   assert.match(bundle, /recordIntelligenceCorrection\(conversationId, correction\)/);
   for (const omitted of ["queue(filters", "archives(query", "archivedConversation(conversationId", "workflowDefinitions(query", "escalations(query", "search(query", "takeover(conversationId"]) {
@@ -79,4 +80,16 @@ test("production console bundler still allows bracket use of a retained method",
   const contracts = await source("../packages/shared/contracts.js");
   const app = (await source("../apps/console/app.js")) + "\nclient[\"workspace\"](id);\n";
   assert.doesNotThrow(() => createConsoleBundle({ apiClient, format, contracts, app }));
+});
+
+test("production cookie client specialization fails closed on constructor drift", async () => {
+  const apiClient = await source("../packages/api-client/index.js");
+  const format = await source("../packages/shared/format.js");
+  const contracts = await source("../packages/shared/contracts.js");
+  const app = await source("../apps/console/app.js");
+  assert.throws(() => createConsoleBundle({apiClient,format,contracts,
+    app:app.replace("baseUrl: config.apiBaseUrl,", "baseUrl: config.apiBaseUrl, tokenProvider: () => 'fixture',"),
+  }), /cookie client construction changed/);
+  assert.throws(() => createConsoleBundle({apiClient:apiClient.replace("tokenProvider : null","tokenProvider : undefined"),format,contracts,app}),
+    /cookie client source changed/);
 });

@@ -848,3 +848,132 @@ test("widget session creation provisions the D1 schema before writing", async ()
   assert.ok(db.statements.some(({ sql }) => /CREATE TABLE IF NOT EXISTS chat_messages/.test(sql)));
   assert.ok(db.statements.some(({ sql }) => /INSERT INTO chat_sessions/.test(sql)));
 });
+
+test("selected private AIMS transport preserves console auth, raw mutation and attachment bytes", async () => {
+  const origin = "https://chat.jonathan-harris.online";
+  const secret = "fixture-handoff";
+  const token = "q".repeat(43);
+  const calls = [];
+  const env = {
+    ENVIRONMENT: "production",
+    AIMS_SAGE_INGRESS_ENABLED: "true",
+    AIMS_UI_SAGE_BINDING_TOKEN: token,
+    AIMS_API_KEY: "fixture-api-key",
+    HIVE_COMMS_HANDOFF_SECRET: secret,
+    COMMS_HUB_RBAC_DELEGATION_SECRET: "fixture-delegation",
+    CONSOLE_ALLOWED_ORIGINS: origin,
+    AIMS_SAGE: { fetch: async (request) => {
+      calls.push(request);
+      const path = new URL(request.url).pathname.replace("/ingress/aims/ui", "");
+      assert.equal(new URL(request.url).origin, "https://aims.sage.binding.internal");
+      assert.equal(request.headers.get("authorization"), "Bearer fixture-api-key");
+      assert.equal(request.headers.get("x-sage-aims-ui-binding-token"), token);
+      assert.equal(request.headers.get("x-comms-hub-actor"), "fixture-reviewer");
+      assert.equal(request.headers.get("x-comms-hub-role"), "reviewer");
+      assert.equal(request.headers.get("x-comms-hub-signature"), await delegatedIdentitySignature({
+        method: request.method, path, timestamp: request.headers.get("x-comms-hub-timestamp"),
+        actor: "fixture-reviewer", role: "reviewer",
+      }, env.COMMS_HUB_RBAC_DELEGATION_SECRET));
+      if (request.method === "PATCH") {
+        assert.equal(await request.text(), '{ "status": "closed" }\n');
+        assert.equal(request.headers.get("idempotency-key"), "fixture-idempotency");
+        assert.equal(request.headers.get("x-request-id"), "fixture-request");
+        return Response.json({error: "held"}, {status: 503});
+      }
+      if (path.includes("/attachments/")) return new Response(Uint8Array.of(0,255,3), {headers: {"content-type":"application/octet-stream","content-disposition":"attachment; filename=fixture.bin"}});
+      assert.equal(new URL(request.url).search, "?limit=10");
+      return Response.json({ok:true});
+    }},
+  };
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (target) => {
+    // Preserve the pre-existing signed-out HIVE identity check; prohibit any direct AIMS request.
+    if (String(target) === "https://hive.jonathan-harris.online/api/auth/comms-identity") return Response.json({error:"unauthorized"},{status:401});
+    throw new Error("forbidden direct fetch");
+  };
+  const cookie = "__Host-aims_console_session=" + createHiveHandoffToken({actor:"fixture-reviewer",role:"reviewer"}, secret);
+  try {
+    const read = await gateway.fetch(new Request(origin+"/console/api/queue?limit=10",{headers:{referer:origin+"/console/",cookie,"x-sage-aims-ui-binding-token":"spoof"}}),env);
+    assert.equal(read.status,200);
+    const mutate = await gateway.fetch(new Request(origin+"/console/api/conversations/cnv-1/status",{
+      method:"PATCH",headers:{origin,cookie,"content-type":"application/json",
+        "idempotency-key":"fixture-idempotency","x-request-id":"fixture-request"},body:'{ "status": "closed" }\n'}),env);
+    assert.equal(mutate.status,503);
+    const attachment = await gateway.fetch(new Request(origin+"/console/api/attachments/fixture",{headers:{referer:origin+"/console/",cookie}}),env);
+    assert.equal(attachment.status,200);
+    assert.deepEqual(new Uint8Array(await attachment.arrayBuffer()),Uint8Array.of(0,255,3));
+    assert.equal(calls.length,3);
+    const denied = await gateway.fetch(new Request(origin+"/console/api/queue",{headers:{referer:origin+"/console/"}}),env);
+    assert.equal(denied.status,401);
+    assert.equal(calls.length,3);
+    const missing = await gateway.fetch(new Request(origin+"/console/api/queue",{headers:{referer:origin+"/console/",cookie}}),
+      {...env,AIMS_API_BASE_URL:"https://retired.example.test",AIMS_UI_SAGE_BINDING_TOKEN:undefined});
+    assert.equal(missing.status,503);
+    assert.equal(calls.length,3);
+  } finally {globalThis.fetch=previous;}
+});
+
+test("selected private AIMS transport preserves signed public intake, widget sync and durable redelivery", async () => {
+  const secret = "fixture-webhook";
+  const token = "r".repeat(43);
+  const seen = [];
+  const db = widgetOutboxDb([{id:"fixture-message",sessionId:"fixture-session",text:"hello",
+    occurredAt:"2026-09-19T10:00:00.000Z",errorCode:"retry:1:aims_503",visitorId:"fixture-visitor",websiteId:"jonathan-harris.online"}]);
+  const env = { DB:db, AIMS_SAGE_INGRESS_ENABLED:"true", AIMS_UI_SAGE_BINDING_TOKEN:token,
+    COGNIPAL_WEBHOOK_SECRET:secret, AIMS_SAGE:{fetch:async request=>{
+      const raw = await request.text();
+      const h = request.headers;
+      assert.equal(h.get("x-sage-aims-ui-binding-token"),token);
+      assert.equal(h.get("authorization"),null);
+      assert.equal(h.get("x-coginpal-signature"),"sha256="+createHmac("sha256",secret).update(h.get("x-coginpal-timestamp")+"."+h.get("x-coginpal-nonce")+"."+raw).digest("hex"));
+      seen.push({url:request.url,raw,id:h.get("x-request-id")});
+      return Response.json({ok:true,exists:true,messages:[]},{status:request.url.endsWith("/sync")?200:202});
+    }}};
+  const raw = '{ "sessionId": "fixture-session" }\n';
+  const timestamp = "1786882265635", nonce = "fixture-nonce";
+  const signature = "sha256="+createHmac("sha256",secret).update(timestamp+"."+nonce+"."+raw).digest("hex");
+  const request = new Request("https://chat.jonathan-harris.online/comms-hub/intake/chat/sync",{
+    method:"POST",headers:{"content-type":"application/json","x-coginpal-timestamp":timestamp,"x-coginpal-nonce":nonce,
+      "x-coginpal-signature":signature,"x-sage-aims-ui-binding-token":"spoof"},body:raw});
+  const forbidden = async()=>{throw new Error("forbidden direct fetch");};
+  const response = await proxyCogniPalIntake(request,env,new URL(request.url),forbidden);
+  assert.equal(response.status,200);
+  assert.equal(seen[0].raw,raw);
+  await syncAimsWidgetConversation({sessionId:"fixture-session",visitorId:"fixture-visitor",websiteId:"jonathan-harris.online",after:""},env,{fetchImpl:forbidden});
+  const delivery = await redeliverPendingVisitorMessages(env,{fetchImpl:forbidden});
+  assert.deepEqual(delivery,{processed:1,accepted:1,pending:0});
+  assert.equal(seen[2].id,"fixture-message");
+  assert.equal(JSON.parse(seen[2].raw).message.id,"fixture-message");
+  assert.deepEqual(seen.map(x=>x.url),[
+    "https://aims.sage.binding.internal/ingress/aims/ui/comms-hub/intake/chat/sync",
+    "https://aims.sage.binding.internal/ingress/aims/ui/comms-hub/intake/chat/sync",
+    "https://aims.sage.binding.internal/ingress/aims/ui/comms-hub/intake/chat",
+  ]);
+});
+
+test("private readiness uses only dedicated scope and never direct fallback",async()=>{
+  const token="s".repeat(43);
+  const seen=[];
+  const env={AIMS_SAGE_INGRESS_ENABLED:"true",AIMS_UI_SAGE_BINDING_TOKEN:token,
+    AIMS_API_KEY:"fixture-api",COMMS_HUB_RBAC_DELEGATION_SECRET:"delegation",
+    CONSOLE_ALLOWED_ORIGINS:"https://chat.jonathan-harris.online",WIDGET_ALLOWED_ORIGINS:"https://jonathan-harris.online",WIDGET_ALLOWED_SITE_IDS:"jonathan-harris.online",
+    CHAT_SESSION_SECRET:"session",COGNIPAL_WEBHOOK_SECRET:"webhook",DB:readinessDb({throwOnPrepare:true}),ASSETS:{fetch(){}},
+    AIMS_SAGE:{fetch:async request=>{
+      seen.push(request.url);assert.equal(request.headers.get("authorization"),null);
+      assert.equal(request.headers.get("x-aims-ui-probe"),"readiness");
+      assert.equal(request.headers.get("x-sage-aims-ui-binding-token"),token);
+      return Response.json({ok:true,service:"comms-hub"});
+    }}};
+  const previous=globalThis.fetch;
+  globalThis.fetch=async()=>{throw new Error("forbidden direct fetch");};
+  try{
+    const req=()=>new Request("https://chat.jonathan-harris.online/readyz");
+    assert.equal((await gateway.fetch(req(),env)).status,200);
+    assert.deepEqual(seen,["https://aims.sage.binding.internal/ingress/aims/ui/comms-hub/health"]);
+    for(const changed of [{AIMS_SAGE:undefined},{AIMS_SAGE_INGRESS_ENABLED:"invalid"},{AIMS_API_KEY:token}]){
+      assert.equal((await gateway.fetch(req(),{...env,AIMS_API_BASE_URL:"https://retired.example.test",...changed})).status,503);
+    }
+    assert.equal(seen.length,1);
+    assert.equal((await gateway.fetch(req(),{...env,AIMS_SAGE:{fetch:async()=>Response.redirect("https://retired.example.test")}})).status,503);
+  }finally{globalThis.fetch=previous;}
+});

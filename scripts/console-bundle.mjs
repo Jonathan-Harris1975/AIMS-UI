@@ -55,6 +55,30 @@ function stripUnusedConsoleClientMethods(apiClient, app) {
   return result;
 }
 
+// The production console uses its same-origin HttpOnly cookie, not the
+// generic library's optional token injection. Preserve the unbundled library
+// for other consumers, and fail closed if this constructor contract changes.
+function specializeCookieClient(apiClient, app) {
+  if ((app.match(/\bAimsCommsClient\b/g) || []).length !== 1 ||
+      !app.includes("new AimsCommsClient({\n  baseUrl: config.apiBaseUrl,\n});") ||
+      /\b(tokenProvider|fetchImpl)\b/.test(app)) {
+    throw new Error("Console cookie client construction changed");
+  }
+  const replacements = [
+    ["constructor({ baseUrl, fetchImpl = globalThis.fetch, tokenProvider = null } = {}) {",
+      "constructor({ baseUrl } = {}) { const fetchImpl = globalThis.fetch;", 1],
+    ['    this.tokenProvider = typeof tokenProvider === "function" ? tokenProvider : null;\n', "", 1],
+    ["    const token = await this.tokenProvider?.();\n", "", 2],
+    ['    if (token) requestHeaders.set("authorization", `Bearer ${token}`);\n', "", 1],
+    ['    if (token) headers.set("authorization", `Bearer ${token}`);\n', "", 1],
+  ];
+  for (const [from, to, count] of replacements) {
+    if (apiClient.split(from).length !== count + 1) throw new Error("Console cookie client source changed");
+    apiClient = apiClient.replaceAll(from, to);
+  }
+  return apiClient;
+}
+
 function stripExports(source) {
   return source
     .replace(/^export\s+async\s+function\s+/gm, "async function ")
@@ -76,6 +100,6 @@ export function createConsoleBundle({ apiClient, format, contracts, app }) {
     throw new Error("Console app contains an unexpected import; update the production bundler deliberately.");
   }
 
-  const productionApiClient = stripUnusedConsoleClientMethods(apiClient, bundledApp);
+  const productionApiClient = specializeCookieClient(stripUnusedConsoleClientMethods(apiClient, bundledApp), bundledApp);
   return [contracts, format, productionApiClient].map(stripExports).concat(bundledApp).join("\n");
 }
