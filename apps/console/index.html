@@ -228,7 +228,7 @@
   </template>
   <template id="sidebar-identity">
 <div class="sidebar-footer">
-<a class="hive-home-link" href="{{0}}" aria-label="Return to HIVE">{{1}}<span>Back to HIVE</span></a>
+<a class="hive-home-link" href="{{0}}" aria-label="Return to HIVE" id="aims-sidebar-home">{{1}}<span>Back to HIVE</span></a>
 <div class="service-card" title="{{2}}">
 {{3}}
 <div>
@@ -436,7 +436,7 @@
 <div class="brand">
 <div class="brand-mark"><span>A</span></div>
 <div><strong>AIMS</strong><small>Comms Hub</small></div>
-<button class="icon-button mobile-only" data-action="close-sidebar" aria-label="Close navigation">{{0}}</button>
+<button class="icon-button mobile-only" data-action="close-sidebar" aria-label="Close navigation" id="aims-sidebar-close">{{0}}</button>
 </div>
   </template>
   <template id="shell-search">
@@ -477,7 +477,7 @@
   </dialog>
   <script type="module" src="./app.js"></script>
   <template id="console-topbar"><header class="topbar">
-<button class="icon-button mobile-only aims-menu-trigger" data-action="open-sidebar"
+<button class="icon-button mobile-only aims-menu-trigger" data-action="open-sidebar" id="aims-sidebar-open"
             aria-label="Open AIMS navigation" aria-expanded="{{0}}" aria-controls="aims-sidebar">
             {{1}}
 </button>
@@ -603,7 +603,7 @@
   <template id="nav-group-heading"><p class="nav-group-heading">{{0}}</p></template>
   <template id="sidebar-navigation">
 <div class="nav-group {{0}}">
-<button class="nav-item {{1}}" data-view="inbox"
+<button class="nav-item {{1}}" data-view="inbox" id="aims-sidebar-inbox"
                 aria-expanded="{{2}}"
                  data-slot-3="" >
                 {{4}}<span>{{5}}</span><span class="nav-group-chevron">{{6}}</span>

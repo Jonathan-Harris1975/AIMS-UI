@@ -383,11 +383,13 @@ function shell(content) {
       escapeHtml(label),
       icons.chevronDown,
       inboxSubItems.slice(1).map(([subKey, subLabel, subIcon]) => `
-<button class="nav-subitem ${activeInboxSubView() === subKey ? "active" : ""}" data-view="${subKey}" ${activeInboxSubView() === subKey ? 'aria-current="page"' : ""}>
+<button class="nav-subitem ${activeInboxSubView() === subKey ? "active" : ""}" data-view="${subKey}" ${activeInboxSubView() === subKey ? 'aria-current="page"' : ""}
+  id="aims-sidebar-${subKey}">
                     ${subIcon}<span>${escapeHtml(subLabel)}</span>
 </button>
                 `).join("")) : `
-<button class="nav-item ${state.view === key ? "active" : ""}" data-view="${key}" ${state.view === key ? 'aria-current="page"' : ""}>
+<button class="nav-item ${state.view === key ? "active" : ""}" data-view="${key}" ${state.view === key ? 'aria-current="page"' : ""}
+  id="aims-sidebar-${key}">
               ${icon}<span>${escapeHtml(label)}</span>
               ${key === "approvals" && state.approvals?.total ? `<b>${state.approvals.total}</b>` : ""}
 </button>
@@ -1999,13 +2001,13 @@ function openSidebar() {
   state.notificationOpen = false;
   state.sidebarOpen = true;
   render();
-  focusAfterRender('[data-action="close-sidebar"]');
+  root.querySelector("#aims-sidebar-close")?.focus({ preventScroll: true });
 }
 
 function closeSidebar() {
   state.sidebarOpen = false;
   render();
-  focusAfterRender('[data-action="open-sidebar"]');
+  root.querySelector("#aims-sidebar-open")?.focus({ preventScroll: true });
 }
 
 function toggleNotifications(sourceButton = null) {
