@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import { deployedHiveLogin } from "./deployed-hive-login.mjs"
+
 const DEFAULT_AIMS_UI_BASE_URL = 'https://chat.jonathan-harris.online'
 const DEFAULT_HIVE_UI_BASE_URL = 'https://hive.jonathan-harris.online'
 const DEFAULT_WEBSITE_ORIGIN = 'https://jonathan-harris.online'
@@ -60,8 +62,8 @@ async function requestJson(url, options = {}, expectedStatuses = [200]) {
     try { body = JSON.parse(text) } catch { body = { raw: text.slice(0, 500) } }
   }
   if (!expectedStatuses.includes(response.status)) {
-    const detail = body?.detail || body?.message || body?.error || text.slice(0, 300) || 'no response body'
-    throw new Error(`${options.method || 'GET'} ${url} returned ${response.status}: ${detail}`)
+    // Never include response text or bearer/session material in hosted logs.
+    throw new Error(`${options.method || 'GET'} ${url.origin}${url.pathname} returned HTTP ${response.status}`)
   }
   return { response, body }
 }
@@ -133,14 +135,7 @@ async function main() {
   console.log('ok 2 - D1-backed widget session create/read')
 
   if (hiveUiAccessKey) {
-    const login = await requestJson(new URL('/api/auth/login', hiveUiBase), {
-      method: 'POST',
-      headers: {
-        ...headersFor(hiveUiBase),
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ access_key: hiveUiAccessKey }),
-    })
+    const login = await deployedHiveLogin(hiveUiBase.origin, hiveUiAccessKey)
     assert(login.body?.authenticated === true, 'HIVE-UI login did not establish a session')
     const hiveCookie = cookiePair(login.response)
 
