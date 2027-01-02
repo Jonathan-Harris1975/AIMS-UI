@@ -73,7 +73,7 @@ jobs:
             runs-on: ubuntu-latest
             steps:
               - name: semantic workflow defect
-                uses: actions/checkout@v4
+                uses: actions/checkout@v7
                 run: echo "a step cannot declare both uses and run"
         YAML
         set +e
